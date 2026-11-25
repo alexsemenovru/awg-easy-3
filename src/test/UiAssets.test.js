@@ -87,6 +87,12 @@ test('ships complete five-language translations for security and panel controls'
 test('client cards do not stretch to a neighbouring expanded diagnostics card', () => {
   const css = fs.readFileSync(path.join(www, 'css', 'app.css'), 'utf8');
   assert.match(css, /\.client-grid\s*\{\s*align-items\s*:\s*start\s*\}/);
+  const html = fs.readFileSync(path.join(www, 'index.html'), 'utf8');
+  assert.match(html, /href="\/css\/panel-glass\.css\?v=[0-9-]+"/);
+  assert.match(html, /src="\/js\/client-grid\.js\?v=[0-9-]+"/);
+  assert.doesNotMatch(html, /preview-controls|preview-bar/);
+  assert.ok(fs.existsSync(path.join(www, 'css', 'panel-glass.css')));
+  assert.ok(fs.existsSync(path.join(www, 'js', 'client-grid.js')));
 });
 
 test('keeps the IP mode visible outside collapsed access settings and read-only diagnostics', () => {
@@ -95,6 +101,10 @@ test('keeps the IP mode visible outside collapsed access settings and read-only 
   const access = template.match(/<details class="access-settings">([\s\S]*?)<\/details>/)[1];
   const diagnostics = template.match(/<details class="diagnostics">([\s\S]*?)<\/details>/)[1];
   assert.match(access, /<summary data-i18n="accessSettings">/);
+  const route = template.match(/<div class="client-route">([\s\S]*?)<details/)[1];
+  assert.match(route, /class="client-entry-label"/);
+  assert.match(route, /class="client-exit"/);
+  assert.doesNotMatch(access, /class="client-exit"/);
   for (const family of [4, 6]) assert.match(access, new RegExp(`class="ipv${family}-toggle"`));
   assert.match(access, /class="ipv6-only-warning hidden"/);
   assert.doesNotMatch(access, /class="ip-summary"/);

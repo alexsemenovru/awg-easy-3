@@ -34,13 +34,19 @@
   };
   let clients = [];
   let exitCells = [];
+  const unavailableCell = id => Boolean(id && id !== 'main' && !exitCells.some(cell => cell.id === id));
+  const cellLabel = id => t(unavailableCell(id) ? 'cellOptionUnavailable' : 'cellOption', { id: id.slice(0, 8) });
+  const entryLabel = client => client.entryCellId ? cellLabel(client.entryCellId) : t('mainNode');
   const fillExitOptions = (select, client) => {
     const selected = client.exitNodeId ?? client.entryCellId ?? 'main';
-    const entries = [['main', t('mainNode')], ...exitCells.map(cell =>
-      [cell.id, t('cellOption', { id: cell.id.slice(0, 8) })])];
-    if (!entries.some(([id]) => id === selected)) entries.push([selected, t('cellOption', { id: selected.slice(0, 8) })]);
-    select.replaceChildren(...entries.map(([id, label]) => {
-      const option = document.createElement('option'); option.value = id; option.textContent = label; return option;
+    const ids = ['main', ...exitCells.map(cell => cell.id)];
+    if (unavailableCell(selected)) ids.push(selected);
+    select.replaceChildren(...ids.map(id => {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = id === 'main' ? t('mainNode') : cellLabel(id);
+      option.disabled = unavailableCell(id);
+      return option;
     }));
     select.value = selected;
   };
@@ -229,11 +235,7 @@
     node.dataset.clientId = client.id;
     node.querySelector('.client-name').textContent = client.name;
     node.querySelector('.client-address').textContent = [client.address4, client.address6].filter(Boolean).join(' · ');
-    const entryLabel = node.querySelector('.client-entry-label');
-    if (client.entryCellId) {
-      entryLabel.classList.remove('hidden');
-      entryLabel.textContent = t('cellOption', { id: client.entryCellId.slice(0, 8) });
-    }
+    node.querySelector('.client-entry-label').textContent = entryLabel(client);
     const status = node.querySelector('.status');
     // Group and traffic permission are independent, including when both IP families are off.
     status.textContent = groupLabel(client.networkGroup);
@@ -243,12 +245,13 @@
       : client.ipv6Enabled ? 'ip6Only' : 'ip4Only';
     summary.dataset.i18n = summaryKey;
     summary.textContent = t(summaryKey);
+    node.querySelector('.geo-route-unavailable').classList.toggle('hidden', !unavailableCell(client.geoRoute?.exitNodeId));
     const group = node.querySelector('.group-select');
     fillGroupOptions(group, client.networkGroup);
     group.addEventListener('change', () => update(client, { networkGroup: group.value }, group));
     const exit = node.querySelector('.client-exit');
     fillExitOptions(exit, client);
-    node.querySelector('.client-exit-row').classList.toggle('hidden', !exitCells.length && !client.exitNodeId);
+    node.querySelector('.client-exit-row').classList.toggle('hidden', !exitCells.length && !client.exitNodeId && !client.entryCellId);
     exit.addEventListener('change', () => update(client, { exitNodeId: exit.value }, exit));
     for (const family of [4, 6]) {
       const control = node.querySelector(`.ipv${family}-toggle`);
@@ -302,7 +305,8 @@
     clients = await guarded(() => api.clients());
     try {
       const inventory = await api.cellsInfo();
-      exitCells = inventory.state === 'ready' ? inventory.cells.filter(cell => cell.status === 'consumed' && cell.phase === 'closed') : [];
+      exitCells = inventory.state === 'ready' ? inventory.cells.filter(cell => cell.status === 'consumed'
+        && cell.phase === 'closed' && cell.maintenance?.action !== 'remove') : [];
     } catch { exitCells = []; }
     if (api.geoInfo) {
       try { geoCountries = (await api.geoInfo()).countries || []; } catch { geoCountries = []; }
@@ -359,28 +363,24 @@
     }
     for (const client of clients) {
       const card = clientsNode.querySelector(`[data-client-id="${CSS.escape(client.id)}"]`);
-      if (card) card.querySelector('.status').textContent = groupLabel(client.networkGroup);
-    }
-    for (const option of $('#client-entry').options) {
-      if (option.value) option.textContent = t('cellOption', { id: option.value.slice(0, 8) });
-    }
-    for (const client of clients.filter(item => item.entryCellId)) {
-      const card = clientsNode.querySelector(`[data-client-id="${CSS.escape(client.id)}"]`);
       if (!card) continue;
-      card.querySelector('.client-entry-label').textContent = t('cellOption', { id: client.entryCellId.slice(0, 8) });
-      if (!client.entryReady) {
+      card.querySelector('.status').textContent = groupLabel(client.networkGroup);
+      card.querySelector('.client-entry-label').textContent = entryLabel(client);
+      if (client.entryCellId && !client.entryReady) {
         const button = card.querySelector('.show-profile');
         button.title = t('cellProfilePending');
         button.setAttribute('aria-label', t('cellProfilePending'));
       }
+      fillExitOptions(card.querySelector('.client-exit'), client);
+      const geoExit = card.querySelector('.geo-route-exit');
+      fillExitOptions(geoExit, { ...client, exitNodeId: geoExit.value });
+    }
+    for (const option of $('#client-entry').options) {
+      if (option.value) option.textContent = t('cellOption', { id: option.value.slice(0, 8) });
     }
     lastDiagnostics.forEach(paintDiagnostics);
     geoStatus?.translate();
     cellsView?.translate();
-    for (const client of clients) {
-      const select = clientsNode.querySelector(`[data-client-id="${CSS.escape(client.id)}"] .client-exit`);
-      if (select) fillExitOptions(select, client);
-    }
   });
   $('#show-create').addEventListener('click', async () => {
     const entrySelect = $('#client-entry');
@@ -390,7 +390,7 @@
     try {
       const inventory = await api.cellsInfo();
       if (!createDialog.open || inventory.state !== 'ready') return;
-      for (const cell of inventory.cells.filter(item => item.entryReady)) {
+      for (const cell of inventory.cells.filter(item => item.entryReady && item.maintenance?.action !== 'remove')) {
         const option = document.createElement('option');
         option.value = cell.id;
         option.textContent = t('cellOption', { id: cell.id.slice(0, 8) });

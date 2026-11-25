@@ -80,8 +80,14 @@ window.awgGeoClient = (() => {
     mode.value = client.geoRoute?.mode || 'off';
     input.value = (client.geoRoute?.countries || []).map(code => entries().find(row => row.code === code)?.name || code).join(', ');
     fillExits(exit, { ...client, exitNodeId: client.geoRoute?.exitNodeId ?? client.exitNodeId ?? client.entryCellId ?? 'main' });
-    const state = () => { input.disabled = exit.disabled = mode.value === 'off'; };
-    mode.addEventListener('change', state); state();
+    const state = () => {
+      const off = mode.value === 'off';
+      input.disabled = exit.disabled = off;
+      button.disabled = !off && exit.selectedOptions[0]?.disabled === true;
+    };
+    mode.addEventListener('change', state);
+    exit.addEventListener('change', state);
+    state();
     form.addEventListener('submit', async event => {
       event.preventDefault(); if (button.disabled) return;
       message.textContent = ''; let value = null;

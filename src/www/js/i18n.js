@@ -4,6 +4,9 @@ window.awgI18n = (() => {
   const messages = {
     en: {
       clientExit: 'Traffic exit',
+      cellOptionUnavailable: 'Cell {id} (unavailable)',
+      geoRouteUnavailable: 'Country route unavailable. Choose another exit or turn off the rule.',
+      cellsRemoved: 'Cell removed. Affected profiles are disabled.',
       cellsRemove: 'Remove Cell', cellsRemoving: 'Removal pending',
       cellsRemoveConfirm: 'Remove Cell {id} and its container? Profiles to disable: {count}. The active connection count is unknown. If the Cell is offline, removal remains queued.',
       cellsRemoveQueued: 'Removal queued. Affected profiles are disabled; completion requires the Cell’s confirmation.',
@@ -91,6 +94,9 @@ window.awgI18n = (() => {
     },
     ru: {
       clientExit: 'Выход трафика',
+      cellOptionUnavailable: 'Ячейка {id} (недоступна)',
+      geoRouteUnavailable: 'Выход по странам недоступен. Выберите другой выход или отключите правило.',
+      cellsRemoved: 'Ячейка удалена. Затронутые профили отключены.',
       cellsRemove: 'Удалить Ячейку', cellsRemoving: 'Ожидается удаление',
       cellsRemoveConfirm: 'Удалить Ячейку {id} и её контейнер? Будут отключены профили: {count}. Число активных подключений неизвестно. Если Ячейка недоступна, удаление останется в очереди.',
       cellsRemoveQueued: 'Удаление запрошено. Профили отключены; завершение должна подтвердить Ячейка.',
@@ -178,6 +184,9 @@ window.awgI18n = (() => {
     },
     es: {
       clientExit: 'Salida del tráfico',
+      cellOptionUnavailable: 'Celda {id} (no disponible)',
+      geoRouteUnavailable: 'Ruta por país no disponible. Elige otra salida o desactiva la regla.',
+      cellsRemoved: 'Celda eliminada. Los perfiles afectados están desactivados.',
       cellsRemove: 'Eliminar celda', cellsRemoving: 'Eliminación pendiente',
       cellsRemoveConfirm: '¿Eliminar la celda {id} y su contenedor? Perfiles que se desactivarán: {count}. Se desconoce el número de conexiones activas. Si la celda está desconectada, la solicitud quedará pendiente.',
       cellsRemoveQueued: 'Eliminación solicitada. Los perfiles afectados están desactivados; la celda debe confirmar la finalización.',
@@ -264,6 +273,9 @@ window.awgI18n = (() => {
     },
     'zh-cn': {
       clientExit: '流量出口',
+      cellOptionUnavailable: '单元 {id}（不可用）',
+      geoRouteUnavailable: '按国家设置的出口不可用。请选择其他出口或关闭此规则。',
+      cellsRemoved: '单元已删除。受影响的配置已停用。',
       cellsRemove: '删除单元', cellsRemoving: '等待删除',
       cellsRemoveConfirm: '删除单元 {id} 及其容器？将停用的配置数量：{count}。当前活动连接数未知。若单元离线，删除请求将保留在队列中。',
       cellsRemoveQueued: '已请求删除。相关配置已停用，需等待单元确认完成。',
@@ -350,6 +362,9 @@ window.awgI18n = (() => {
     },
     fa: {
       clientExit: 'خروجی ترافیک',
+      cellOptionUnavailable: 'سلول {id} (در دسترس نیست)',
+      geoRouteUnavailable: 'مسیر کشوری در دسترس نیست. خروجی دیگری انتخاب کنید یا قانون را غیرفعال کنید.',
+      cellsRemoved: 'سلول حذف شد. پروفایل‌های مربوط غیرفعال شدند.',
       cellsRemove: 'حذف سلول', cellsRemoving: 'حذف در انتظار',
       cellsRemoveConfirm: 'سلول {id} و کانتینر آن حذف شود؟ تعداد پروفایل‌های غیرفعال‌شونده: {count}. تعداد اتصال‌های فعال نامشخص است. اگر سلول آفلاین باشد، درخواست در صف می‌ماند.',
       cellsRemoveQueued: 'حذف درخواست شد. پروفایل‌های مربوط غیرفعال شدند؛ تکمیل نیازمند تأیید سلول است.',

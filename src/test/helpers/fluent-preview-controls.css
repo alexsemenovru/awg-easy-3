@@ -1,0 +1,18 @@
+/* Preview navigation lives outside the production interface. */
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 16px;
+  padding: 6px 10px;
+  background: #121b29;
+  border-bottom: 1px solid #3f4e64;
+  color: #b9c8db;
+  font: 500 .75rem/1.5 system-ui, sans-serif;
+}
+.preview-bar a {
+  padding: 4px 0;
+  color: #b5e7ff;
+  text-underline-offset: 3px;
+}

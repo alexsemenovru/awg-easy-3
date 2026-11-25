@@ -99,9 +99,10 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
           if (!window.confirm(translate('cellsRemoveConfirm', { id: cell.id.slice(0, 8), count: cell.affectedClients ?? '—' }))) return;
           button.disabled = true;
           try {
-            await api.removeCell(cell.id);
-            actionStatus.textContent = translate('cellsRemoveQueued');
+            const result = await api.removeCell(cell.id);
+            actionStatus.textContent = translate(result?.completed ? 'cellsRemoved' : 'cellsRemoveQueued');
             button.textContent = translate('cellsRemoving');
+            await poller.start();
           } catch { actionStatus.textContent = translate('cellsRemoveError'); button.disabled = false; }
           finally { await Promise.resolve().then(onClientsChanged).catch(() => {}); }
         });

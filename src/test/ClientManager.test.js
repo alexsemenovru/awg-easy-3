@@ -88,10 +88,22 @@ test('Cell retirement disables its profiles without moving them to another exit 
   manager.entryDescriptors = async () => ({ [cellId]: descriptor });
   const guest = await manager.createClient({ name: 'Guest' });
   await manager.updateClient(guest.client.id, { exitNodeId: cellId });
-  assert.equal((await manager.disableCellClients(cellId)).affectedClients, 1);
+  manager.idGenerator = () => 'country-route-client';
+  manager.keyManager.generatePeerKeys = async () => ({
+    privateKey: 'country-private', publicKey: 'country-public', presharedKey: 'country-psk',
+  });
+  manager.geoDatabase = () => ({ RU: { ipv4: ['192.0.2.0/24'], ipv6: [] } });
+  const countryClient = await manager.createClient({ name: 'Country route' });
+  const geoRoute = { mode: 'include', countries: ['RU'], exitNodeId: cellId };
+  await manager.updateClient(countryClient.client.id, { geoRoute });
+  assert.equal((await manager.disableCellClients(cellId)).affectedClients, 2);
   const disabled = getState().clients.find(client => client.id === guest.client.id);
   assert.equal(disabled.enabled, false); assert.equal(disabled.exitNodeId, cellId);
   assert.equal(disabled.privateKey, guest.client.privateKey);
+  const countryDisabled = getState().clients.find(client => client.id === countryClient.client.id);
+  assert.equal(countryDisabled.enabled, false);
+  assert.equal(countryDisabled.exitNodeId, undefined);
+  assert.deepEqual(countryDisabled.geoRoute, geoRoute);
   assert.equal(getState().clients[0].enabled, true);
 });
 
@@ -104,7 +116,12 @@ test('an IPv4-only exit turns IPv6 off and cannot be bypassed through an explici
   manager.store = { load: async () => state, save: async next => { state = validateState(next); return state; } };
   manager.entryDescriptors = async () => ({ [id]: { version: 1, endpointHost: 'cell.example.test', endpointPort: 51830,
     serverPublicKey: Buffer.alloc(32, 4).toString('base64'), address4: '10.64.0.1', ipv4Subnet: '10.64.0.0/24', profile: profile() } });
+  const before = await manager.getClientExport('home-admin');
+  assert.match(before.nativeConfig, /AllowedIPs = 0\.0\.0\.0\/0, ::\/0/);
   assert.equal((await manager.updateClient('home-admin', { exitNodeId: id })).client.ipv6Enabled, false);
+  const after = await manager.getClientExport('home-admin');
+  assert.equal(after.nativeConfig, before.nativeConfig);
+  assert.equal(after.vpnLink, before.vpnLink);
   await assert.rejects(manager.updateClient('home-admin', { ipv6Enabled: true }), { code: 'IPV6_UNAVAILABLE' });
   assert.equal((await manager.updateClient('home-admin', { enabled: true })).client.ipv6Enabled, false);
 });

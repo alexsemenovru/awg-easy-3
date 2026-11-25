@@ -10,7 +10,7 @@
 .access-settings>summary{cursor:pointer;color:#b8c8da;font-size:.88rem;font-weight:650;padding:12px 0;min-height:44px}
 .access-settings>summary:hover{color:#edf4ff}
 .access-settings>summary:focus-visible,.diagnostics>summary:focus-visible{outline:2px solid #39aaff;outline-offset:3px;border-radius:4px}
-.ipv6-only-warning{color:#f3ce88;font-size:.78rem;line-height:1.5;margin:8px 0}
+.ipv6-only-warning,.geo-route-unavailable{color:#f3ce88;font-size:.78rem;line-height:1.5;margin:8px 0}
 .ip-help p{color:#91a6bf;line-height:1.5;margin-top:12px;font-size:.85rem}
 .switch input:focus-visible+span{outline:2px solid #39aaff;outline-offset:3px}
 .client-address{overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}
