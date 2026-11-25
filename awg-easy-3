@@ -53,6 +53,7 @@ AWG-Easy 3 management commands:
   awg-easy-3 reset-password  Generate a new panel password
   awg-easy-3 export-client NAME
                               Export an existing client by name or ID
+  awg-easy-3 first-profile  Issue a one-time SSH-only Home Admin download
   awg-easy-3 enable-main-node
                               Enable Main Node on this installed panel
   awg-easy-3 issue-cell     Issue one short-lived Cell invitation
@@ -69,7 +70,7 @@ EOF
 command=${1:-menu}
 if [ -e "$project_dir/.restore/transaction.json" ] || [ -L "$project_dir/.restore/transaction.json" ]; then
   case "$command" in
-    menu|start|restart|enable-main-node|update|uninstall|--uninstall|reinstall|--reinstall|reset-password|export-client)
+    menu|start|restart|enable-main-node|update|uninstall|--uninstall|reinstall|--reinstall|reset-password|export-client|first-profile)
       [ -f "$project_dir/.restore/transaction.json" ] && [ ! -L "$project_dir/.restore/transaction.json" ] \
         || die 'unsafe restore journal; inspect the installation before changing it'
       if ! grep -Eq '"phase":"(complete|rolled-back)"' "$project_dir/.restore/transaction.json"; then
@@ -132,6 +133,12 @@ case "$command" in
   export-client)
     [ "$#" -ge 2 ] || die "client name or ID is required"
     compose run --rm --no-deps awg-easy export-client "$2"
+    ;;
+  first-profile)
+    compose exec -T \
+      -e AWG_PROFILE_SSH_CONNECTION="${SSH_CONNECTION:-}" \
+      -e AWG_PROFILE_SSH_USER="${SUDO_USER:-root}" \
+      awg-easy node /app/server.js first-profile
     ;;
   enable-main-node) exec "$project_dir/enable-main-node.sh" ;;
   restore) shift; exec "$project_dir/restore.sh" "$@" ;;

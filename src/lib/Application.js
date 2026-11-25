@@ -230,7 +230,8 @@ class Application {
     const artifacts = buildAwgArtifacts({ server: state.server,
       clients: state.clients.map(client => ({ ...client, geoPolicy: undefined })),
       entryDescriptors: descriptors });
-    return Object.freeze({ clientName: client.name, vpnLink: artifacts.clientArtifacts[client.id].vpnLink });
+    const { vpnLink, nativeConfig } = artifacts.clientArtifacts[client.id];
+    return Object.freeze({ clientName: client.name, vpnLink, nativeConfig });
   }
 
 }

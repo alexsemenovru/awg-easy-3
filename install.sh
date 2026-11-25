@@ -698,6 +698,9 @@ message 'Panel language: %s\n' "$AWG_LANG_VALUE"
 message 'The panel has no public TCP listener. Connect the first Home profile, then open http://10.8.0.1:%s\n' "$AWG_PANEL_PORT_VALUE"
 message 'If your provider has a cloud firewall, allow inbound UDP %s manually.\n' "$AWG_PORT_VALUE"
 message 'Run sudo awg-easy-3 from any directory to manage, uninstall or reinstall the panel.\n'
+if ! "$SCRIPT_DIR/awg-easy-3" first-profile; then
+  message 'First profile link unavailable. To retry, run sudo awg-easy-3 first-profile.\n' >&2
+fi
 if [ -z "${AWG_IMAGE:-}" ]; then
   message 'Automatic stable update checks are enabled when systemd or OpenRC is available.\n'
   message 'Disable them with: sudo awg-easy-3 auto-update disable\n'

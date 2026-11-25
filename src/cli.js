@@ -24,6 +24,39 @@ const printBootstrap = async (result) => {
   ].join('\n'));
 };
 
+const issueFirstProfile = async () => {
+  const { AWG_HOST: host, AWG_LANG: language } = await application.settings();
+  const text = key => installerMessage(language, key);
+  const { fork } = require('node:child_process');
+  const { port, url } = await new Promise((resolve, reject) => {
+    const child = fork(__filename, ['first-profile-listener'], {
+      detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const failed = () => reject(new Error(text('First profile link unavailable.')));
+    const timer = setTimeout(() => { child.kill(); failed(); }, 5000);
+    child.once('error', () => { clearTimeout(timer); failed(); });
+    child.once('exit', () => { clearTimeout(timer); failed(); });
+    child.once('message', result => {
+      clearTimeout(timer);
+      child.disconnect();
+      child.unref();
+      resolve(result);
+    });
+  });
+  const sshPort = Number((process.env.AWG_PROFILE_SSH_CONNECTION || '').trim().split(/\s+/)[3]);
+  const user = process.env.AWG_PROFILE_SSH_USER || 'root';
+  process.stdout.write([
+    '',
+    text('First Home profile for AmneziaWG'),
+    text('On your computer, open a second terminal and keep this command running:'),
+    `ssh -N -o ExitOnForwardFailure=yes -p ${sshPort > 0 && sshPort <= 65535 ? sshPort : 22} -L 127.0.0.1:${port}:127.0.0.1:${port} -l ${/^[a-zA-Z_][a-zA-Z0-9_.-]*$/.test(user) ? user : 'root'} ${host}`,
+    text('Use the host, user and port from your SSH connection if they differ.'),
+    text('Then open this one-time link in your browser within 15 minutes:'),
+    url,
+    '',
+  ].join('\n'));
+};
+
 const main = async () => {
   if (command === 'init') {
     return printBootstrap(await application.initialize({
@@ -49,6 +82,17 @@ const main = async () => {
   if (command === 'export-client') {
     const exported = await application.exportClient(process.argv[3]);
     process.stdout.write(`AmneziaVPN profile for ${exported.clientName}:\n${exported.vpnLink}\n`);
+    return;
+  }
+  if (command === 'first-profile') return issueFirstProfile();
+  if (command === 'first-profile-listener' && process.send) {
+    const { AWG_LANG: language } = await application.settings();
+    const { nativeConfig } = await application.exportClient('home-admin');
+    const qr = await require('qrcode').toBuffer(nativeConfig, { width: 512, margin: 4, errorCorrectionLevel: 'L' });
+    const { listenFirstProfile } = require('./lib/FirstProfileServer');
+    const { port, url } = await listenFirstProfile({ nativeConfig, qr, language,
+      text: key => installerMessage(language, key) });
+    process.send({ port, url });
     return;
   }
   if (command !== 'serve') throw new Error(`Unknown command: ${command}`);

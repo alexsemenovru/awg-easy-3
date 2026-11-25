@@ -1203,6 +1203,86 @@ awg_installer_format() {
         zh-cn) printf '%s' '使用 --egress-ipv4 LOCAL_IP 选择单独的 VPN 出站 IPv4。\n' ;;
         *) printf '%s' 'Use --egress-ipv4 LOCAL_IP to select a separate outgoing VPN IPv4.\n' ;;
       esac ;;
+    'First Home profile for AmneziaWG')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Первый профиль Home для AmneziaWG' ;;
+        fa) printf '%s' 'اولین پروفایل Home برای AmneziaWG' ;;
+        es) printf '%s' 'Primer perfil Home para AmneziaWG' ;;
+        zh-cn) printf '%s' 'AmneziaWG 的首个 Home 配置' ;;
+        *) printf '%s' 'First Home profile for AmneziaWG' ;;
+      esac ;;
+    'On your computer, open a second terminal and keep this command running:')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'На своём компьютере откройте второй терминал и оставьте эту команду запущенной.' ;;
+        fa) printf '%s' 'در رایانهٔ خود ترمینال دومی باز کنید و این فرمان را در حال اجرا نگه دارید.' ;;
+        es) printf '%s' 'En tu equipo, abre otra terminal y deja este comando en ejecución.' ;;
+        zh-cn) printf '%s' '请在本机打开第二个终端，并保持此命令运行。' ;;
+        *) printf '%s' 'On your computer, open a second terminal and keep this command running:' ;;
+      esac ;;
+    'Use the host, user and port from your SSH connection if they differ.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Если адрес, пользователь или порт SSH отличаются, укажите параметры своего подключения.' ;;
+        fa) printf '%s' 'اگر میزبان، کاربر یا درگاه متفاوت است، از تنظیمات اتصال SSH خود استفاده کنید.' ;;
+        es) printf '%s' 'Si el servidor, el usuario o el puerto difieren, usa los de tu conexión SSH.' ;;
+        zh-cn) printf '%s' '如果主机、用户名或端口不同，请使用当前 SSH 连接的参数。' ;;
+        *) printf '%s' 'Use the host, user and port from your SSH connection if they differ.' ;;
+      esac ;;
+    'Then open this one-time link in your browser within 15 minutes:')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Затем в течение 15 минут откройте эту одноразовую ссылку в браузере.' ;;
+        fa) printf '%s' 'سپس این پیوند یک‌بارمصرف را ظرف ۱۵ دقیقه در مرورگر باز کنید.' ;;
+        es) printf '%s' 'Después, abre este enlace de un solo uso en el navegador en los próximos 15 minutos.' ;;
+        zh-cn) printf '%s' '随后请在 15 分钟内用浏览器打开此一次性链接。' ;;
+        *) printf '%s' 'Then open this one-time link in your browser within 15 minutes:' ;;
+      esac ;;
+    'This link can be claimed once.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'По этой ссылке можно получить профиль один раз.' ;;
+        fa) printf '%s' 'این پیوند فقط یک بار قابل استفاده است.' ;;
+        es) printf '%s' 'Este enlace permite obtener el perfil una sola vez.' ;;
+        zh-cn) printf '%s' '此链接只能领取一次。' ;;
+        *) printf '%s' 'This link can be claimed once.' ;;
+      esac ;;
+    'Get profile')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Получить профиль' ;;
+        fa) printf '%s' 'دریافت پروفایل' ;;
+        es) printf '%s' 'Obtener perfil' ;;
+        zh-cn) printf '%s' '领取配置' ;;
+        *) printf '%s' 'Get profile' ;;
+      esac ;;
+    'Scan in AmneziaWG or download the configuration.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Отсканируйте QR-код в AmneziaWG или скачайте конфигурацию.' ;;
+        fa) printf '%s' 'کد QR را در AmneziaWG اسکن کنید یا پیکربندی را دانلود کنید.' ;;
+        es) printf '%s' 'Escanea el código en AmneziaWG o descarga la configuración.' ;;
+        zh-cn) printf '%s' '请在 AmneziaWG 中扫描二维码，或下载配置。' ;;
+        *) printf '%s' 'Scan in AmneziaWG or download the configuration.' ;;
+      esac ;;
+    'Download Home_Admin.conf')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Скачать Home_Admin.conf' ;;
+        fa) printf '%s' 'دانلود Home_Admin.conf' ;;
+        es) printf '%s' 'Descargar Home_Admin.conf' ;;
+        zh-cn) printf '%s' '下载 Home_Admin.conf' ;;
+        *) printf '%s' 'Download Home_Admin.conf' ;;
+      esac ;;
+    'First profile link unavailable.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Ссылка для первого профиля недоступна.' ;;
+        fa) printf '%s' 'پیوند اولین پروفایل در دسترس نیست.' ;;
+        es) printf '%s' 'El enlace del primer perfil no está disponible.' ;;
+        zh-cn) printf '%s' '首个配置链接不可用。' ;;
+        *) printf '%s' 'First profile link unavailable.' ;;
+      esac ;;
+    'First profile link unavailable. To retry, run sudo awg-easy-3 first-profile.\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Ссылка для первого профиля недоступна. Для повторной попытки выполните sudo awg-easy-3 first-profile.\n' ;;
+        fa) printf '%s' 'پیوند اولین پروفایل در دسترس نیست. برای تلاش دوباره sudo awg-easy-3 first-profile را اجرا کنید.\n' ;;
+        es) printf '%s' 'El enlace del primer perfil no está disponible. Para reintentar, ejecuta sudo awg-easy-3 first-profile.\n' ;;
+        zh-cn) printf '%s' '首个配置链接不可用。若要重试，请运行 sudo awg-easy-3 first-profile。\n' ;;
+        *) printf '%s' 'First profile link unavailable. To retry, run sudo awg-easy-3 first-profile.\n' ;;
+      esac ;;
     *) return 1 ;;
   esac
 }
