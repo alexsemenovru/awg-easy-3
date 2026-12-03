@@ -14,6 +14,7 @@ const { MainCellEntrySnapshot } = require('../src/lib/MainCellEntrySnapshot');
 const { CellAwgConnectionStore } = require('../src/lib/CellAwgConnectionStore');
 const { ControlIdentityStore } = require('../src/lib/ControlIdentityStore');
 const { epochFor } = require('../src/lib/CellControlAuthority');
+const { createNat66Plan } = require('../src/lib/Ipv6Plan');
 const source = path.resolve(__dirname, '..');
 const run = (file, args, options = {}) => execFileSync(file, args, { encoding: 'utf8', timeout: 180000,
   stdio: ['pipe', 'pipe', 'pipe'], ...options }).trim();
@@ -30,10 +31,8 @@ async function main() {
   const cellNetworks = ['awglab-n1', 'awglab-n2'];
   const deviceNames = ['awglab-device1', 'awglab-device2'];
   const ownedNames = ['awg-easy-3-main-cell', 'awg-easy-3', ...deviceNames, ...cellNames, ...cellNetworks, 'awglab-old'];
-  for (const name of ownedNames) {
-    let exists = false; try { docker('inspect', name); exists = true; } catch { docker('info'); }
-    if (exists) throw new Error('Existing lab or product container: refusing test');
-  }
+  const existingContainers = docker('ps', '-a', '--format', '{{.Names}}').split('\n');
+  if (ownedNames.some(name => existingContainers.includes(name))) throw new Error('Existing lab or product container: refusing test');
   const tables = JSON.parse(run('nft', ['-j', 'list', 'tables']));
   if (tables.nftables.some(row => row.table?.name.startsWith('awg_easy_3'))) throw new Error('Existing product firewall: refusing test');
   const image = docker('image', 'inspect', '-f', '{{.Id}}', process.argv[2]);
@@ -41,6 +40,9 @@ async function main() {
   const root = await fs.mkdtemp('/var/tmp/awg-live-restore-'); await fs.chmod(root, 0o700);
   const old = path.join(root, 'old'), destination = path.join(root, 'destination');
   const bridge = 'awglabbr0', endpoint = '172.31.250.10';
+  const dualStack = process.env.AWG_LIVE_RESTORE_IPV6 === '1';
+  const panel6 = createNat66Plan();
+  const underlay6 = '2001:db8:250';
   const containers = [], devices = [];
   const stateFromFixture = async () => JSON.parse(Buffer.from((await fixture()).files.find(row => row.area === 'panel').data, 'base64'));
   const compose = (directory, args, mainEnabled = true) => docker('compose', '--project-directory', directory,
@@ -60,6 +62,11 @@ async function main() {
     inside(name, 'ip', ['addr', 'add', `${address}/24`, 'dev', 'eth0']);
     inside(name, 'ip', ['route', 'add', 'default', 'via', '172.31.250.1', 'dev', 'eth0']);
     inside(name, 'sysctl', ['-w', 'net.ipv4.ip_forward=1']);
+    if (dualStack) {
+      inside(name, 'ip', ['-6', 'addr', 'add', `${underlay6}::${address.split('.').at(-1)}/64`, 'dev', 'eth0', 'nodad']);
+      inside(name, 'ip', ['-6', 'route', 'add', 'default', 'via', `${underlay6}::1`, 'dev', 'eth0']);
+      inside(name, 'sysctl', ['-w', 'net.ipv6.conf.all.forwarding=1']);
+    }
     return id;
   }
   async function assets(directory, oldNamespace) {
@@ -77,10 +84,15 @@ async function main() {
   try {
     run('ip', ['link', 'add', bridge, 'type', 'bridge']); devices.push(bridge);
     run('ip', ['addr', 'add', '172.31.250.1/24', 'dev', bridge]); run('ip', ['link', 'set', bridge, 'up']);
+    if (dualStack) run('ip', ['-6', 'addr', 'add', `${underlay6}::1/64`, 'dev', bridge, 'nodad']);
     await container('awglab-old', endpoint);
     await assets(old, true);
     const initial = await stateFromFixture();
     Object.assign(initial.server, { interfaceName: 'awglabu0', wanInterface: 'eth0', endpointHost: endpoint, listenPort: 55000 });
+    if (dualStack) {
+      Object.assign(initial.server, { address6: panel6.serverAddress, ipv6Subnet: panel6.subnet, ipv6Mode: panel6.mode });
+      initial.clients[0].address6 = panel6.firstClientAddress;
+    }
     const oldStore = new StateStore(path.join(old, 'data/state.json'));
     await oldStore.save(initial);
     const password = await new PasswordManager({ store: oldStore }).resetPassword();
@@ -154,6 +166,7 @@ async function main() {
       await fs.mkdir(directory, { mode: 0o700 });
       const exported = request(`/clients/${users[index].id}/export?format=native-config`, 'GET', undefined, login.cookie);
       assert.equal(exported.status, 200, 'Main failed to export the applied Cell profile');
+      if (dualStack) assert.match(exported.body, /^AllowedIPs = .*::\/0/m);
       await fs.writeFile(path.join(directory, 'phone.conf'), exported.body, { mode: 0o600 });
       await container(name, `172.31.250.${101 + index}`, directory);
       // The production image has no desktop resolver manager. The probes
@@ -164,7 +177,13 @@ async function main() {
         'PATH=/tmp:$PATH awg-quick up /cell-data/phone.conf',
       ].join('; '));
     }
-    const panel = name => docker('exec', name, 'node', '-e', `const q=require('http').get('http://10.8.0.1:51821',r=>{r.resume();r.on('end',()=>process.exit(r.statusCode===200?0:1))});q.setTimeout(2000,()=>q.destroy());q.on('error',()=>process.exit(1))`) === '';
+    const panelUrls = ['http://10.8.0.1:51821', ...(dualStack ? [`http://[${panel6.serverAddress}]:51821`] : [])];
+    const panel = name => docker('exec', name, 'node', '-e', `
+      Promise.all(process.argv.slice(1).map(async url => {
+        const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+        if (response.status !== 200 || !(await response.text()).includes('AWG-Easy 3')) throw new Error();
+      })).catch(() => { process.exitCode = 1; });
+    `, ...panelUrls) === '';
     for (const name of deviceNames) await until(() => panel(name), `Home panel before restore from ${name}`);
     const runningCells = new Map(cellNames.map(name => [name, namespace(name)]));
     const cellConnections = cellNames.map((_, index) => {
@@ -205,6 +224,7 @@ async function main() {
     const output = run('sh', [path.join(destination, 'restore.sh'), path.join(root, 'backup.awgbackup'), path.join(root, 'backup.key')]);
     assert.match(output, /Restore complete/);
     const restored = await new StateStore(path.join(destination, 'data/state.json')).load();
+    if (dualStack) assert.equal(restored.server.address6, panel6.serverAddress);
     assert.ok(restored.server.privateKey === state.server.privateKey, 'Main AWG identity changed');
     for (const user of users) {
       const client = restored.clients.find(row => row.id === user.id);
@@ -224,7 +244,7 @@ async function main() {
       .filter(row => row.routeApplied).length === 2, 'both live Cells recovered', 120);
     for (const [name, pid] of runningCells) assert.equal(namespace(name), pid);
     success = true;
-    console.log('PASS actual cold host restore with two live Cells: acknowledged backup generation, old Main stopped, new authority, preserved client keys and Home panel access');
+    console.log(`PASS actual cold host restore with two live Cells: acknowledged backup generation, old Main stopped, new authority, preserved client keys and Home panel access over ${dualStack ? 'IPv4 and IPv6' : 'IPv4'}`);
   } catch (error) {
     console.error(`Live restore failed at ${stage}; synthetic private artifacts: ${root}`);
     for (const directory of [old, destination]) {

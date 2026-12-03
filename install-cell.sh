@@ -168,14 +168,37 @@ compose config --quiet || die 'Cell compose configuration is invalid'
   || die 'Cell removal has begun; use a fresh installation directory for a new Cell'
 awg_cells_install_rp_filter cell awgcellb0 awgcellc0 awgcellu0 awgdata0 \
   || die 'cannot reserve loose rp_filter for Cell-owned AWG interfaces'
+cell_wan=$(sed -n 's/^AWG_CELL_WAN_INTERFACE=//p' "$env_file")
+# Enable forwarding before the service detects WAN IPv6. Keep SLAAC on the
+# selected WAN if it was enabled, since Router Advertisements can supply its route.
+if [ -n "$(ip -6 route show default dev "$cell_wan")" ] &&
+   [ -n "$(ip -6 -o address show dev "$cell_wan" scope global -tentative -dadfailed -deprecated)" ]; then
+  ipv6_file=/etc/sysctl.d/99-awg-easy-3-cell-ipv6.conf
+  ipv6_tmp=$(mktemp /etc/sysctl.d/.awg-easy-3-cell-ipv6.XXXXXX) || die 'cannot prepare Cell IPv6 forwarding'
+  trap 'rm -f -- "$ipv6_tmp"' EXIT HUP INT TERM
+  case "$(cat "/proc/sys/net/ipv6/conf/$cell_wan/accept_ra")" in
+    1|2) printf 'net/ipv6/conf/%s/accept_ra = 2\n' "$cell_wan" >> "$ipv6_tmp" ;;
+  esac
+  printf 'net.ipv6.conf.all.forwarding = 1\n' >> "$ipv6_tmp"
+  chmod 0644 "$ipv6_tmp"
+  if [ -e "$ipv6_file" ] || [ -L "$ipv6_file" ]; then
+    [ -f "$ipv6_file" ] && [ ! -L "$ipv6_file" ] && cmp -s "$ipv6_tmp" "$ipv6_file" \
+      || die 'existing Cell IPv6 forwarding settings differ'
+  else
+    ln "$ipv6_tmp" "$ipv6_file" || die 'cannot save Cell IPv6 forwarding'
+  fi
+  rm -f -- "$ipv6_tmp"
+  trap - EXIT HUP INT TERM
+  sysctl -p "$ipv6_file" >/dev/null || die 'cannot enable Cell IPv6 forwarding'
+fi
 info 'Starting the headless Cell; the invitation is never printed'
 awg_easy_install_selinux_socket_watch || die 'cannot install the AWG UAPI SELinux permission'
 [ -r "$script_dir/lib/firewalld.sh" ] || die 'firewalld compatibility helper is missing'
 . "$script_dir/lib/firewalld.sh"
-awg_easy_configure_firewalld "$(sed -n 's/^AWG_CELL_WAN_INTERFACE=//p' "$env_file")" \
+awg_easy_configure_firewalld "$cell_wan" \
   "$(sed -n -e 's/^AWG_CELL_USER_PORT=//p' -e 's/^AWG_CELL_DHT_PORT=//p' "$env_file" | tr '\n' ' ')" awgcellb0 awgcellc0 awgcellu0 awgdata0 \
   || die 'cannot configure firewalld for the reserved Cell interfaces'
-awg_easy_configure_technical_firewalld "$(sed -n 's/^AWG_CELL_WAN_INTERFACE=//p' "$env_file")" \
+awg_easy_configure_technical_firewalld "$cell_wan" \
   "$(sed -n 's/^AWG_CELL_DHT_PORT=//p' "$env_file")" \
   || die 'cannot configure firewalld for the technical relay'
 compose up -d cell || die 'Cell service did not start; private state was preserved'
