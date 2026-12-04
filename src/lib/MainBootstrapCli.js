@@ -78,6 +78,7 @@ async function readSettings(input) {
 }
 
 async function runMainBootstrapCli({ args, env, input, output,
+  reportError = () => {},
   openHost = openMainBootstrapInstallationHost,
   startDiscovery = openNodeDiscovery,
   newStatusSnapshot = file => new MainCellStatusSnapshot(file),
@@ -185,7 +186,10 @@ async function runMainBootstrapCli({ args, env, input, output,
       let warned = false;
       reconcileTimer = setInterval(() => {
         reconcile().then(() => { warned = false; }).catch(() => {
-          if (!warned) console.warn('Main Cell reconciliation needs attention');
+          if (!warned) {
+            reportError('MAIN_RECONCILE_FAILED');
+            console.warn('Main Cell reconciliation needs attention');
+          }
           warned = true;
         });
       }, 5000);

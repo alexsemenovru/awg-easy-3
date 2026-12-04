@@ -21,6 +21,7 @@ services:
       - /dev/net/tun:/dev/net/tun
     volumes:
       - ./data:/data:ro,z
+      - /etc/os-release:/host-os-release:ro
       - ./cell-data:/cell-data:Z
       - ./cell-status:/cell-status:z
       - ./cell-status/uapi:/run/amneziawg:z

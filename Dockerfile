@@ -34,7 +34,8 @@ RUN ln -s /usr/local/bin/awg /usr/local/bin/wg && ln -s /usr/local/bin/awg-quick
 WORKDIR /app
 COPY src/ ./
 COPY --from=node-deps /app/node_modules ./node_modules
-ENV NODE_ENV=production AWG_EASY_DATA_DIR=/data AWG_EASY_RUNTIME_DIR=/run/awg-easy-3 WG_QUICK_USERSPACE_IMPLEMENTATION=amneziawg-go
+ARG AWG_BUGREPORT_URL
+ENV NODE_ENV=production AWG_EASY_DATA_DIR=/data AWG_EASY_RUNTIME_DIR=/run/awg-easy-3 WG_QUICK_USERSPACE_IMPLEMENTATION=amneziawg-go AWG_BUGREPORT_URL=$AWG_BUGREPORT_URL
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["node", "/app/healthcheck.js"]
 ENTRYPOINT ["/usr/bin/dumb-init", "--", "node", "/app/server.js"]

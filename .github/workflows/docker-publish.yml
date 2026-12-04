@@ -29,6 +29,8 @@ jobs:
       - name: Verify release metadata
         id: release
         shell: bash
+        env:
+          AWG_BUGREPORT_URL: ${{ vars.AWG_BUGREPORT_URL }}
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
@@ -39,6 +41,7 @@ jobs:
           test "$(node -p "require('./src/package.json').version")" = "$version"
           grep -Fq "ghcr.io/alexsemenovru/awg-easy-3:$version" docker-compose.yml
           grep -Fq "const STATE_VERSION = $state_version;" src/lib/StateStore.js
+          node -e 'if (!require("./src/lib/BugReporter").collectorUrl(process.env.AWG_BUGREPORT_URL)) throw new Error("Configure the HTTPS bug-report collector before publishing")'
           if [[ "$version" == *-* ]]; then
             echo 'is_stable=false' >> "$GITHUB_OUTPUT"
           else
@@ -86,6 +89,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: AWG_BUGREPORT_URL=${{ vars.AWG_BUGREPORT_URL }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

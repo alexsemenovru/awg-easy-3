@@ -1,0 +1,30 @@
+name: Aggregate bug reports
+
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: awg-bug-report-summary
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'alexsemenovru/awg-easy-3' && github.ref_name == github.event.repository.default_branch && vars.AWG_BUGREPORT_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: node bugreport/publish-summary.cjs
+        env:
+          AWG_BUGREPORT_URL: ${{ vars.AWG_BUGREPORT_URL }}
+          AWG_BUGREPORT_SUMMARY_TOKEN: ${{ secrets.AWG_BUGREPORT_SUMMARY_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

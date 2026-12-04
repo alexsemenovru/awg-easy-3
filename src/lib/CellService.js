@@ -266,7 +266,7 @@ async function syncCellOnce(options = {}) {
   return host.syncSettings();
 }
 
-async function startCellService({ onFatal = () => {}, discovery = null,
+async function startCellService({ onFatal = () => {}, reportError = () => {}, discovery = null,
   newTechnical = createCellTechnicalFailover, ...options } = {}) {
   if (typeof onFatal !== 'function') throw new TypeError('Cell fatal error handler required');
   let technical = null;
@@ -284,7 +284,10 @@ async function startCellService({ onFatal = () => {}, discovery = null,
       technicalState = 'unavailable';
     }
   }
-  const poller = host.createPoller({ onStatus: status => technical?.report(status) });
+  const poller = host.createPoller({ onStatus: status => {
+    if (status.state === 'degraded' && status.consecutiveFailures === 3) reportError('CELL_SYNC_FAILED');
+    technical?.report(status);
+  } });
   const running = poller.start();
   running.catch(onFatal);
   try { geo.start(); }

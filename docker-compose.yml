@@ -10,6 +10,7 @@ services:
       - /dev/net/tun:/dev/net/tun
     volumes:
       - ./data:/data:z
+      - /etc/os-release:/host-os-release:ro
     read_only: true
     tmpfs:
       - /run:mode=0700,size=16m

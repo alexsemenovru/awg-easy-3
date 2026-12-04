@@ -78,6 +78,7 @@ async function readPrivateInvitationFile(file) {
 }
 
 async function runCellBootstrapCli({ args, env, input, output,
+  reportError = () => {},
   openHost = openCellBootstrapInstallationHost,
   startDiscovery = openNodeDiscovery,
   startService = startCellService,
@@ -171,7 +172,7 @@ async function runCellBootstrapCli({ args, env, input, output,
     if (config.wanInterface) await ensureUser({ config,
       connection: await host.connectionStore.read(), wanInterface: config.wanInterface });
     let discovery;
-    const service = await startService({ config, bootstrapHost: host, discovery: () => discovery });
+    const service = await startService({ config, bootstrapHost: host, discovery: () => discovery, reportError });
     try { discovery = await startDiscovery({ role: 'cell', config, host }); }
     catch (error) { await service.close(); throw error; }
     output.write('{"status":"serving","transport":"AWG"}\n');

@@ -32,6 +32,9 @@ const request = (port, method, pathname, { body, cookie, headers = {} } = {}) =>
 const fixture = async (t) => {
   const calls = [];
   const api = {
+    authorize: async token => {
+      if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
+    },
     session: async (token) => ({ authenticated: token === 'valid' }),
     login: async (password) => {
       calls.push(['login', password]);
@@ -98,6 +101,19 @@ test('Cell status API is authenticated and never cached', async t => {
   assert.equal(status.headers['cache-control'], 'no-store');
   assert.deepEqual(JSON.parse(status.body),
     { state: 'unavailable', updatedAt: null, cells: [] });
+});
+
+test('bug report link requires a session and redirects without forwarding the panel URL', async t => {
+  const { port } = await fixture(t);
+  const path = '/api/v1/report-link';
+  assert.equal((await request(port, 'GET', path)).status, 401);
+  const response = await request(port, 'GET', path, { cookie: 'awg_easy_3_session=valid' });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(response.headers['referrer-policy'], 'no-referrer');
+  const target = new URL(response.headers.location);
+  assert.equal(target.origin, 'https://github.com');
+  assert.equal(target.searchParams.get('body').includes('127.0.0.1'), false);
 });
 
 test('Cell invitation is authenticated, same-origin and never cached', async t => {

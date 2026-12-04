@@ -3,6 +3,7 @@
 window.awgI18n = (() => {
   const messages = {
     en: {
+      reportBug: 'Report a bug',
       clientExit: 'Traffic exit',
       cellOptionUnavailable: 'Cell {id} (unavailable)',
       geoRouteUnavailable: 'Country route unavailable. Choose another exit or turn off the rule.',
@@ -93,6 +94,7 @@ window.awgI18n = (() => {
       diagnosticsHint: 'Recent connection means a handshake within 150 seconds, not guaranteed current connectivity. Rates are interval averages in bits/s: ↓ sent to the client, ↑ received from the client. Server counters can include service traffic; sending does not confirm delivery.',
     },
     ru: {
+      reportBug: 'Сообщить об ошибке',
       clientExit: 'Выход трафика',
       cellOptionUnavailable: 'Ячейка {id} (недоступна)',
       geoRouteUnavailable: 'Выход по странам недоступен. Выберите другой выход или отключите правило.',
@@ -183,6 +185,7 @@ window.awgI18n = (() => {
       diagnosticsHint: 'Недавняя связь — handshake за последние 150 секунд, а не гарантия текущего подключения. Скорость — средняя за интервал, в бит/с: ↓ отправлено клиенту, ↑ получено от него. Счётчики сервера могут включать служебный трафик; отправка не подтверждает доставку.',
     },
     es: {
+      reportBug: 'Informar de un error',
       clientExit: 'Salida del tráfico',
       cellOptionUnavailable: 'Celda {id} (no disponible)',
       geoRouteUnavailable: 'Ruta por país no disponible. Elige otra salida o desactiva la regla.',
@@ -272,6 +275,7 @@ window.awgI18n = (() => {
       diagnosticsHint: 'Conexión reciente indica un handshake en los últimos 150 segundos, no garantiza conexión actual. Las velocidades son promedios del intervalo en bits/s: ↓ enviado al cliente, ↑ recibido del cliente. Los contadores pueden incluir tráfico de control; enviar no confirma la entrega.',
     },
     'zh-cn': {
+      reportBug: '报告问题',
       clientExit: '流量出口',
       cellOptionUnavailable: '单元 {id}（不可用）',
       geoRouteUnavailable: '按国家设置的出口不可用。请选择其他出口或关闭此规则。',
@@ -361,6 +365,7 @@ window.awgI18n = (() => {
       diagnosticsHint: '近期连接表示过去 150 秒内有握手，不保证设备当前在线。速率为采样间隔内的平均值，单位为比特/秒：↓ 发送至客户端，↑ 从客户端接收。服务器计数可能包含控制流量；发送不代表已送达。',
     },
     fa: {
+      reportBug: 'گزارش خطا',
       clientExit: 'خروجی ترافیک',
       cellOptionUnavailable: 'سلول {id} (در دسترس نیست)',
       geoRouteUnavailable: 'مسیر کشوری در دسترس نیست. خروجی دیگری انتخاب کنید یا قانون را غیرفعال کنید.',

@@ -5,6 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const { ApiError } = require('./ApiService');
+const { manualReportUrl } = require('./BugReporter');
 
 const BODY_LIMIT = 16 * 1024;
 const COOKIE_NAME = 'awg_easy_3_session';
@@ -77,11 +78,13 @@ const clientRoute = (pathname) => {
 };
 
 class HttpServer {
-  constructor({ api, publicDirectory = path.join(__dirname, '..', 'www'), fileSystem = fs } = {}) {
+  constructor({ api, publicDirectory = path.join(__dirname, '..', 'www'), fileSystem = fs,
+    reportError = () => {} } = {}) {
     if (!api) throw new TypeError('api is required');
     this.api = api;
     this.publicDirectory = path.resolve(publicDirectory);
     this.fs = fileSystem;
+    this.reportError = reportError;
     this.server = http.createServer((request, response) => this.handle(request, response));
   }
 
@@ -133,6 +136,12 @@ class HttpServer {
     }
     if (url.pathname === '/api/v1/backups' && request.method === 'POST') {
       return sendJson(response, 201, await this.api.createBackup(token, await readJson(request)));
+    }
+    if (url.pathname === '/api/v1/report-link' && request.method === 'GET') {
+      await this.api.authorize(token);
+      response.statusCode = 302;
+      response.setHeader('Location', await manualReportUrl());
+      return response.end();
     }
 
     const client = clientRoute(url.pathname);
@@ -226,6 +235,10 @@ class HttpServer {
       securityHeaders(response, { api: true });
       const statusCode = error.statusCode
         ?? (error instanceof TypeError || error instanceof RangeError ? 400 : 500);
+      if (statusCode === 500) {
+        const requestPath = String(request.url ?? '').split('?')[0];
+        this.reportError(requestPath === '/api/v1/backups' ? 'PANEL_BACKUP_FAILED' : 'PANEL_UNHANDLED');
+      }
       return sendJson(response, statusCode, {
         error: statusCode === 500 ? 'Internal server error' : error.message,
           ...(statusCode !== 500 && ['CURRENT_PANEL_PATH', 'LAST_HOME', 'IPV6_UNAVAILABLE', 'GEO_UNAVAILABLE'].includes(error.code)

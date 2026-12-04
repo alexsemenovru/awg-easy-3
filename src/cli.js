@@ -2,12 +2,18 @@
 
 const { Application } = require('./lib/Application');
 const { installerMessage } = require('./lib/InstallerI18n');
+const { createBugReporter } = require('./lib/BugReporter');
+const path = require('node:path');
 
 const command = process.argv[2] ?? 'serve';
+const dataDirectory = process.env.AWG_EASY_DATA_DIR ?? '/data';
+const bugReports = command === 'serve'
+  ? createBugReporter({ directory: path.join(dataDirectory, '.reports'), processName: 'panel' }) : null;
 const application = new Application({
-  dataDirectory: process.env.AWG_EASY_DATA_DIR ?? '/data',
+  dataDirectory,
   runtimeDirectory: process.env.AWG_EASY_RUNTIME_DIR ?? '/run/awg-easy-3',
   mainCellStatusFile: process.env.AWG_MAIN_STATUS_FILE || null,
+  reportError: bugReports?.record,
 });
 
 const printBootstrap = async (result) => {
@@ -97,13 +103,15 @@ const main = async () => {
   }
   if (command !== 'serve') throw new Error(`Unknown command: ${command}`);
 
+  await bugReports.start().catch(() => {});
   const address = await application.start();
   process.stdout.write(`AWG-Easy 3 panel listening on http://${address.address}:${address.port}\n`);
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
     stopping = true;
-    await application.stop();
+    try { await application.stop(); }
+    finally { await bugReports.stop().catch(() => {}); }
   };
   process.once('SIGTERM', () => stop().then(() => process.exit(0)).catch((error) => {
     console.error(error); process.exit(1);
@@ -113,7 +121,11 @@ const main = async () => {
   }));
 };
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(error.message);
+  if (bugReports) {
+    await bugReports.record('PANEL_START_FAILED');
+    await bugReports.stop().catch(() => {});
+  }
   process.exitCode = 1;
 });

@@ -33,6 +33,7 @@ class Application {
     discoveryFactory = () => new DiscoveryRelay(),
     httpFactory = (options) => new HttpServer(options),
     geoFactory = (options) => new GeoIpUpdater(options),
+    reportError = () => {},
   } = {}) {
     this.dataDirectory = path.resolve(dataDirectory);
     this.runtimeDirectory = path.resolve(runtimeDirectory);
@@ -44,8 +45,12 @@ class Application {
     }
     this.discoveryFactory = discoveryFactory;
     this.httpFactory = httpFactory;
+    this.reportError = reportError;
     this.geo = geoFactory({ directory: path.join(this.dataDirectory, 'geoip'),
-      onError: error => console.warn(`GeoIP update: ${error.message}`) });
+      onError: error => {
+        this.reportError('GEOIP_REFRESH_FAILED');
+        console.warn(`GeoIP update: ${error.message}`);
+      } });
     this.store = new StateStore(path.join(this.dataDirectory, 'state.json'));
     this.mainCellStatus = mainCellStatusFile
       ? new MainCellStatusSnapshot(mainCellStatusFile) : null;
@@ -169,10 +174,11 @@ class Application {
           : createConfigurationBackup({ panelDirectory: this.dataDirectory,
             outputDirectory: path.join(this.dataDirectory, 'backups'), withQuiesced: work => work() })),
         cellEntryDetails: this.entryDetails });
-      this.http = this.httpFactory({ api, publicDirectory: this.publicDirectory });
+      const options = { api, publicDirectory: this.publicDirectory, reportError: this.reportError };
+      this.http = this.httpFactory(options);
       const listening = await this.http.listen({ host: state.server.address4, port: state.server.panelPort });
       if (state.server.address6 && state.server.ipv6Subnet) {
-        this.http6 = this.httpFactory({ api, publicDirectory: this.publicDirectory });
+        this.http6 = this.httpFactory(options);
         await this.http6.listen({ host: state.server.address6, port: state.server.panelPort });
       }
       this.geo.start();
