@@ -20,6 +20,9 @@ const run = (file, args, options = {}) => execFileSync(file, args, { encoding: '
   stdio: ['pipe', 'pipe', 'pipe'], ...options }).trim();
 const docker = (...args) => run('docker', args);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+// A transient control failure can delay one Cell by up to five minutes.
+// Exercise the real retry policy instead of restarting the Cell to speed it up.
+const cellWait = 360;
 async function until(check, label, count = 90) {
   for (let i = 0; i < count; i++) { try { const value = await check(); if (value) return value; } catch {} await pause(1000); }
   throw new Error(`Timed out: ${label}`);
@@ -127,7 +130,7 @@ async function main() {
       await until(async () => {
         const rows = Object.values(await new MainCellEntrySnapshot(path.join(old, 'cell-status/entries.json')).readDetails());
         return rows.length === index + 1 && rows.every(row => row.descriptor);
-      }, `Cell ${index + 1} registration`);
+      }, `Cell ${index + 1} registration`, cellWait);
     }
     const details = await new MainCellEntrySnapshot(path.join(old, 'cell-status/entries.json')).readDetails();
     const ids = Object.keys(details);
@@ -158,7 +161,7 @@ async function main() {
     await until(async () => {
       const rows = Object.values(await new MainCellEntrySnapshot(path.join(old, 'cell-status/entries.json')).readDetails());
       return rows.length === 2 && rows.every(row => row.routeApplied && Object.keys(row.confirmed).length === 1);
-    }, 'two applied profiles');
+    }, 'two applied profiles', cellWait);
     const state = await oldStore.load();
     const users = ids.map(id => state.clients.find(client => client.entryCellId === id));
     for (const [index, name] of deviceNames.entries()) {
@@ -201,7 +204,7 @@ async function main() {
       const rows = JSON.parse(await fs.readFile(path.join(old, 'cell-status/cells.json'), 'utf8')).cells
         .filter(row => row.status === 'consumed');
       return rows.length === 2 && rows.every(row => row.backup.confirmed && row.backup.generation === backup.generation);
-    }, 'backup generation acknowledged');
+    }, 'backup generation acknowledged', cellWait);
     console.log('Both Cells acknowledged the archive generation');
     stage = 'destroy-old-main-namespace';
     compose(old, ['stop']); compose(old, ['rm', '-f']); docker('rm', '-f', 'awglab-old');
@@ -238,10 +241,10 @@ async function main() {
     await until(async () => {
       const epochs = await Promise.all(cellConnections.map(store => epochFor(store)));
       return epochs.every(epoch => epoch.key === newAuthority.publicKey && epoch.generation === backup.generation);
-    }, 'both live Cells accepted the restored authority', 120);
-    for (const name of deviceNames) await until(() => panel(name), `Home panel after restore from ${name}`, 120);
+    }, 'both live Cells accepted the restored authority', cellWait);
+    for (const name of deviceNames) await until(() => panel(name), `Home panel after restore from ${name}`, cellWait);
     await until(async () => Object.values(await new MainCellEntrySnapshot(path.join(destination, 'cell-status/entries.json')).readDetails())
-      .filter(row => row.routeApplied).length === 2, 'both live Cells recovered', 120);
+      .filter(row => row.routeApplied).length === 2, 'both live Cells recovered', cellWait);
     for (const [name, pid] of runningCells) assert.equal(namespace(name), pid);
     success = true;
     console.log(`PASS actual cold host restore with two live Cells: acknowledged backup generation, old Main stopped, new authority, preserved client keys and Home panel access over ${dualStack ? 'IPv4 and IPv6' : 'IPv4'}`);
