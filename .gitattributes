@@ -1,4 +1,5 @@
 *.sh text eol=lf
+*.patch text eol=lf
 /awg-easy-3 text eol=lf
 /VERSION text eol=lf
 /STATE_VERSION text eol=lf
