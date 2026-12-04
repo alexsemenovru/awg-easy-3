@@ -79,6 +79,10 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work:ro" -w /work/src \
             --entrypoint sh awg-easy-3:cells-ci-tests \
             -c 'node --test --test-concurrency=2 test/*.test.js'
+      - name: Verify server upgrade with running previous-release clients
+        run: |
+          sudo modprobe tun
+          node scripts/test-awg-upgrade.cjs awg-easy-3:cells-ci
       - name: Verify real encrypted control RPC through a relay
         shell: bash
         run: |
