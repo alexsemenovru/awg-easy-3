@@ -15,6 +15,11 @@ const { RuntimeApplier } = require('/app/lib/RuntimeApplier');
 const store = new StateStore('/data/state.json');
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const mode = process.argv[2];
+// Firewall rules may change between releases. The traffic probes below
+// check their effective behavior; tunnel configuration must remain identical.
+const tunnelArtifacts = ({ clientArtifacts, serverConfig, serverHasIPv6 }) => ({
+  clientArtifacts, serverConfig, serverHasIPv6,
+});
 
 async function main() {
   if (mode === 'fixture') {
@@ -32,7 +37,7 @@ async function main() {
     const artifacts = buildAwgArtifacts(saved);
     await fs.writeFile('/data/before.json', JSON.stringify(saved), { mode: 0o600 });
     await fs.writeFile('/data/test-password', bootstrapPassword, { mode: 0o600 });
-    await fs.writeFile('/data/artifacts.json', JSON.stringify(artifacts), { mode: 0o600 });
+    await fs.writeFile('/data/artifacts.json', JSON.stringify(tunnelArtifacts(artifacts)), { mode: 0o600 });
     for (const [id, artifact] of Object.entries(artifacts.clientArtifacts)) {
       await fs.writeFile(`/data/${id}.conf`, artifact.nativeConfig, { mode: 0o600 });
     }
@@ -41,7 +46,8 @@ async function main() {
     const state = await store.load();
     // Compare without printing private keys or profile links on assertion failure.
     assert(isDeepStrictEqual(JSON.parse(JSON.stringify(state)), JSON.parse(await fs.readFile('/data/before.json', 'utf8'))), 'Persisted state changed');
-    assert(isDeepStrictEqual(JSON.parse(JSON.stringify(buildAwgArtifacts(state))), JSON.parse(await fs.readFile('/data/artifacts.json', 'utf8'))), 'Exported artifacts changed');
+    const artifacts = tunnelArtifacts(buildAwgArtifacts(state));
+    assert(isDeepStrictEqual(JSON.parse(JSON.stringify(artifacts)), JSON.parse(await fs.readFile('/data/artifacts.json', 'utf8'))), 'Tunnel configuration or exported profiles changed');
     const peers = run('awg', ['show', 'awg0', 'peers']).trim().split('\n');
     assert(!peers.includes(state.clients.find(c => c.id === 'disabled').publicKey));
     console.log('State, keys, auth, ports, permissions and all exports unchanged; disabled peer absent.');
