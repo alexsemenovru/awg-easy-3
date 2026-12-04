@@ -14,6 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  bug-report-collector:
+    if: github.repository == 'alexsemenovru/awg-easy-3' && vars.AWG_BUGREPORT_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - name: Verify the deployed collector and Actions summary credential
+        env:
+          AWG_BUGREPORT_URL: ${{ vars.AWG_BUGREPORT_URL }}
+          AWG_BUGREPORT_SUMMARY_TOKEN: ${{ secrets.AWG_BUGREPORT_SUMMARY_TOKEN }}
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { collectorUrl } = require('./src/lib/BugReporter');
+          (async () => {
+            const url = new URL(collectorUrl(process.env.AWG_BUGREPORT_URL));
+            url.pathname = '/v1/summary';
+            const options = { redirect: 'error', signal: AbortSignal.timeout(15000) };
+            assert.equal((await fetch(url, options)).status, 401);
+            const summary = await fetch(url, { ...options, headers: {
+              Authorization: `Bearer ${process.env.AWG_BUGREPORT_SUMMARY_TOKEN}`,
+            } });
+            assert.equal(summary.status, 200);
+            const snapshot = await summary.json();
+            assert.ok(Number.isSafeInteger(snapshot.watermark) && Array.isArray(snapshot.rows));
+            console.log('Verified HTTPS access and summary authentication');
+          })().catch(() => { console.error('Collector verification failed'); process.exitCode = 1; });
+          NODE
   image-and-isolated-network:
     runs-on: ubuntu-latest
     timeout-minutes: 30

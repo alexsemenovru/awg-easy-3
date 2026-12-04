@@ -2,13 +2,13 @@
 
 const { Application } = require('./lib/Application');
 const { installerMessage } = require('./lib/InstallerI18n');
-const { createBugReporter } = require('./lib/BugReporter');
-const path = require('node:path');
 
 const command = process.argv[2] ?? 'serve';
 const dataDirectory = process.env.AWG_EASY_DATA_DIR ?? '/data';
 const bugReports = command === 'serve'
-  ? createBugReporter({ directory: path.join(dataDirectory, '.reports'), processName: 'panel' }) : null;
+  ? require('./lib/BugReporter').createBugReporter({
+    directory: require('node:path').join(dataDirectory, '.reports'), processName: 'panel',
+  }) : null;
 const application = new Application({
   dataDirectory,
   runtimeDirectory: process.env.AWG_EASY_RUNTIME_DIR ?? '/run/awg-easy-3',

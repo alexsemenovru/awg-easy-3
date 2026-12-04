@@ -12,5 +12,6 @@
 /cell-status/
 /.cell-maintenance/
 bugreport/.wrangler/
+/.wrangler/
 bugreport/.dev.vars*
 bugreport/wrangler.toml
