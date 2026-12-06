@@ -92,6 +92,18 @@ This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 
 
 **Downgrade:** first enabling GeoIP promotes saved state to v2, even if filters are later disabled. Version 0.1.5 cannot read it. Keep a protected data backup before enabling this feature; simply reverting the image is not supported afterward.
 
+### How do Nodes and Cells relate to Amnezia Cascade?
+
+Amnezia Cascade gives you an additional address for connecting to an existing VPN server and preserves its exit IP. [How Cascade works](https://wiki.amnezia.host/cascade)
+
+In AWG‑Easy 3, a Cell can accept VPN connections and serve as an internet exit. For example, two users can connect to the same Cell and reach the internet through different servers. In the Nodes and Cells system, which we began developing on 14 September 2026, the owner manages profiles and routes from one panel.
+
+### Set up your own network
+
+You can deploy the Main Node and Cells on Linux VPSs from providers of your choice. When creating a profile, you can choose separately **which server the user connects to** and **which server their traffic exits through**. You can change the exit for an existing profile in the panel.
+
+If some traffic needs a different exit, you can add a GeoIP rule. Traffic to IP addresses in the selected countries goes through the specified server, and the rest uses the profile’s default exit.
+
 ### Connection diagnostics
 
 “Recent connection” means a handshake within the last 150 seconds, not a guarantee that the device is still connected. Rates are interval averages in bits/s: ↓ sent to the client, ↑ received from it. Server counters may include control traffic; sending does not prove delivery. The first sample shows “Measuring…”, and a failed or timed-out read shows “Data unavailable” instead of stale rates. Expand the diagnostic details to see the actual sampling interval.

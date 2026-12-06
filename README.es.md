@@ -96,6 +96,18 @@ Se filtran rangos IP, no dominios: nftables comprueba IPv4 e IPv6 en ambas direc
 
 **Volver a una versión anterior:** activar GeoIP por primera vez cambia los datos al formato v2, aunque después se desactive. La versión 0.1.5 no puede leerlo. Conserve una copia protegida de los datos antes de activarlo; después no basta con restaurar la imagen anterior.
 
+### ¿Cómo se comparan los Nodos y las Celdas con la Cascada de Amnezia?
+
+La Cascada de Amnezia proporciona una dirección adicional para conectarse a un servidor VPN existente y conserva su IP de salida. [Cómo funciona la Cascada](https://wiki.amnezia.host/cascade)
+
+En AWG‑Easy 3, una Celda puede aceptar conexiones VPN y servir como salida a Internet. Por ejemplo, dos usuarios pueden conectarse a la misma Celda y salir a Internet a través de servidores distintos. En el sistema de Nodos y Celdas, que empezamos a desarrollar el 14 de septiembre de 2026, el propietario gestiona los perfiles y las rutas desde un único panel.
+
+### Cómo configurar tu propia red
+
+Puedes desplegar el Nodo principal y las Celdas en VPS con Linux de los proveedores que elijas. Al crear un perfil, puedes elegir por separado **a qué servidor se conecta el usuario** y **por qué servidor sale a Internet**. Desde el panel puedes cambiar la salida de un perfil que ya hayas entregado.
+
+Si una parte del tráfico necesita otra salida, puedes crear una regla GeoIP. El tráfico dirigido a las direcciones IP de los países seleccionados pasa por el servidor indicado, y el resto usa la salida predeterminada del perfil.
+
 ### Diagnóstico de conexión
 
 «Conexión reciente» indica un handshake en los últimos 150 segundos, no garantiza que el dispositivo siga conectado. Las velocidades son promedios por intervalo en bits/s: ↓ enviado al cliente, ↑ recibido del cliente. Los contadores pueden incluir tráfico de control; enviar no confirma la entrega. La primera muestra indica «Midiendo…»; un error o timeout muestra datos no disponibles, no velocidades antiguas. El intervalo real se muestra en los detalles de diagnóstico.
