@@ -33,7 +33,7 @@ compose() {
     docker compose --project-directory "$project_dir" --env-file .env.cells-main \
       -f docker-compose.yml -f docker-compose.cells-main.yml --profile cells-main "$@"
   else
-    docker compose --project-directory "$project_dir" -f docker-compose.yml "$@"
+    AWG_IMAGE="$image" docker compose --project-directory "$project_dir" -f docker-compose.yml "$@"
   fi
 }
 case "${1:-}" in
@@ -77,8 +77,7 @@ esac
 # is safe; reverting an old filesystem snapshot is NOT an automatic recovery.
 compose up -d --no-deps awg-easy || die 'restored panel did not start; use restore --resume'
 awg_easy_wait_healthy || die 'restored panel is not healthy; data is retained, use restore --resume'
-if [ -f .env.cells-main ]; then
-  "$project_dir/enable-main-node.sh" || die 'restored Main requires attention; use restore --resume'
-fi
+"$project_dir/enable-main-node.sh" && awg_easy_wait_healthy \
+  || die 'restored Main requires attention; use restore --resume'
 tool complete || die 'services started but completion record needs restore --resume'
 printf 'Restore complete. Previous destination data is retained privately under .restore/.\n'

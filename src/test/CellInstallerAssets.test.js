@@ -7,6 +7,7 @@ const test = require('node:test');
 
 const root = path.join(__dirname, '..', '..');
 const script = fs.readFileSync(path.join(root, 'install-cell.sh'), 'utf8');
+const installer = fs.readFileSync(path.join(root, 'install.sh'), 'utf8');
 const compose = fs.readFileSync(path.join(root, 'docker-compose.cells-cell.yml'), 'utf8');
 const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
 const linkAgent = fs.readFileSync(path.join(root, 'src', 'link-agent.js'), 'utf8');
@@ -30,6 +31,13 @@ test('standalone Cell installer pins its image and keeps the invitation out of e
   assert.match(compose, /read_only: true/);
   assert.match(compose, /- no-new-privileges:true/);
   assert.doesNotMatch(compose, /awg-easy:|AWG_PANEL_PORT|privileged: true/);
+});
+
+test('unified installer sends the invitation on stdin and defaults to the pinned release image', () => {
+  assert.match(installer, /printf '%s\\n' "\$CELL_INVITATION" \| "\$SCRIPT_DIR\/install-cell\.sh"/);
+  assert.match(installer, /exec "\$SCRIPT_DIR\/install-cell\.sh"/);
+  assert.match(script, /ghcr\.io\/alexsemenovru\/awg-easy-3:\$release_version/);
+  assert.match(script, /docker pull --platform linux\/amd64 "\$AWG_IMAGE"/);
 });
 
 test('Cell process inventory uses neutral names without passing private state as arguments', () => {

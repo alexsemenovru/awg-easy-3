@@ -15,6 +15,8 @@ installer_language() {
     case "$1" in
       --lang) if [ "$#" -ge 2 ]; then AWG_LANG_VALUE=${2#-}; shift 2; else shift; fi ;;
       --host|--egress-ipv4|--port|--panel-port) if [ "$#" -ge 2 ]; then shift 2; else shift; fi ;;
+      --restore) if [ "$#" -ge 3 ]; then shift 3; else break; fi ;;
+      --slave) case "${2:-}" in ''|--*) shift ;; *) shift 2 ;; esac ;;
       *) shift ;;
     esac
   done
@@ -99,6 +101,9 @@ AWG_PANEL_PORT_VALUE=${AWG_PANEL_PORT:-51821}
 AWG_PORT_EXPLICIT=0
 AWG_PANEL_PORT_EXPLICIT=0
 INSTALL_ACTION=install
+CELL_INVITATION=
+RESTORE_ARCHIVE=
+RESTORE_KEY_FILE=
 [ "${AWG_PORT+x}" = x ] && AWG_PORT_EXPLICIT=1
 [ "${AWG_PANEL_PORT+x}" = x ] && AWG_PANEL_PORT_EXPLICIT=1
 
@@ -111,12 +116,26 @@ while [ "$#" -gt 0 ]; do
     --lang) [ "$#" -ge 2 ] || die "--lang requires en, ru, fa, es or zh-cn"; AWG_LANG_VALUE=${2#-}; shift 2 ;;
     --uninstall) [ "$INSTALL_ACTION" = install ] || die "--uninstall and --reinstall cannot be used together"; INSTALL_ACTION=uninstall; shift ;;
     --reinstall) [ "$INSTALL_ACTION" = install ] || die "--uninstall and --reinstall cannot be used together"; INSTALL_ACTION=reinstall; shift ;;
+    --slave)
+      [ "$INSTALL_ACTION" = install ] || die 'Choose one installation action.'
+      INSTALL_ACTION=cell
+      case "${2:-}" in ''|--*) shift ;; *) CELL_INVITATION=$2; shift 2 ;; esac
+      ;;
+    --restore)
+      [ "$INSTALL_ACTION" = install ] || die 'Choose one installation action.'
+      [ "$#" -ge 3 ] || die 'Use --restore ARCHIVE KEY_FILE with absolute paths.'
+      INSTALL_ACTION=restore
+      RESTORE_ARCHIVE=$2 RESTORE_KEY_FILE=$3
+      shift 3
+      ;;
     --help)
       message 'Usage: sudo ./install.sh [--host HOST] [--port UDP_PORT] [--panel-port TCP_PORT] [--lang en|ru|fa|es|zh-cn]\n'
       message '       sudo ./install.sh --uninstall\n'
       message '       sudo ./install.sh --reinstall [installation options]\n'
+      message '       sudo ./install.sh --slave [INVITATION]\n'
+      message '       sudo ./install.sh --restore ARCHIVE KEY_FILE [installation options]\n'
       message '\nMissing runtime packages are installed with the system package manager.\n'
-      message 'Without --port or AWG_PORT, a random free UDP port from 20000 to 60000 is chosen.\n'
+      message 'Without --port or AWG_PORT, UDP port 443 is tried before a random free UDP port from 20000 to 60000.\n'
       message 'Use --egress-ipv4 LOCAL_IP to select a separate outgoing VPN IPv4.\n'
       message 'Without --host, interactive installation offers the detected public IPv4 or a custom IP/domain.\n'
       message 'When the default panel TCP port is occupied, an interactive terminal suggests a free alternative.\n'
@@ -132,6 +151,17 @@ if [ "$AWG_PORT_EXPLICIT" -eq 1 ]; then
 fi
 valid_port "$AWG_PANEL_PORT_VALUE" || die "--panel-port must be an integer between 1 and 65535"
 case "$AWG_LANG_VALUE" in en|ru|fa|es|zh-cn) ;; *) die "--lang must be en, ru, fa, es or zh-cn" ;; esac
+if [ "$INSTALL_ACTION" = cell ]; then
+  [ "$AWG_PORT_EXPLICIT" -eq 0 ] && [ "$AWG_PANEL_PORT_EXPLICIT" -eq 0 ] \
+    || die 'Cell installation selects its own ports.'
+  case "$CELL_INVITATION" in *[!A-Za-z0-9_-]*) die 'Invalid Cell invitation code.' ;; esac
+  [ "${#CELL_INVITATION}" -le 8192 ] || die 'Invalid Cell invitation code.'
+elif [ "$INSTALL_ACTION" = restore ]; then
+  case "$RESTORE_ARCHIVE:$RESTORE_KEY_FILE" in /*:/*) ;; *) die 'Use --restore ARCHIVE KEY_FILE with absolute paths.' ;; esac
+  [ -f "$RESTORE_ARCHIVE" ] && [ ! -L "$RESTORE_ARCHIVE" ] \
+    && [ -f "$RESTORE_KEY_FILE" ] && [ ! -L "$RESTORE_KEY_FILE" ] \
+    || die 'Restore requires a regular archive file and a separate recovery key file.'
+fi
 
 [ "$(id -u)" -eq 0 ] || die "run this installer as root: sudo ./install.sh"
 case "$(uname -s)" in
@@ -177,6 +207,10 @@ choose_existing_install_action() {
     fi
     return 0
   fi
+  case "$INSTALL_ACTION" in
+    cell) die 'Install the Cell on a server without an existing AWG-Easy 3 panel.' ;;
+    restore) die 'Use --restore on a new server, or run awg-easy-3 restore on a standalone panel.' ;;
+  esac
   if [ "$INSTALL_ACTION" = reinstall ] || [ "$INSTALL_ACTION" = uninstall ]; then
     return 0
   fi
@@ -400,11 +434,89 @@ has_command ip || die "iproute2 installation did not provide the ip command"
 has_command ss || die "iproute2 installation did not provide the ss command"
 has_command nft || die "nftables installation did not provide the nft command"
 
+ensure_tun() {
+  if [ ! -c /dev/net/tun ]; then
+    has_command modprobe && modprobe tun >/dev/null 2>&1 || true
+  fi
+  [ -c /dev/net/tun ] || die "/dev/net/tun is unavailable on this VPS"
+}
+
+if [ "$INSTALL_ACTION" = cell ]; then
+  ensure_tun
+  if [ -n "$AWG_HOST_VALUE" ]; then
+    valid_endpoint_host "$AWG_HOST_VALUE" || die "invalid --host/AWG_HOST; supply a public IPv4 address or DNS name"
+    export AWG_CELL_ENDPOINT="$AWG_HOST_VALUE"
+  fi
+  if [ -n "$AWG_EGRESS_IPV4_VALUE" ]; then
+    export AWG_CELL_EGRESS_IPV4="$AWG_EGRESS_IPV4_VALUE"
+  fi
+  if [ -n "$CELL_INVITATION" ]; then
+    printf '%s\n' "$CELL_INVITATION" | "$SCRIPT_DIR/install-cell.sh"
+    exit
+  fi
+  exec "$SCRIPT_DIR/install-cell.sh"
+fi
+[ ! -e .env.cells-cell ] && [ ! -L .env.cells-cell ] \
+  && ! docker container inspect network-relay >/dev/null 2>&1 \
+  || die 'An AWG-Easy 3 Cell is already installed on this server.'
+
+installed_main_compose() {
+  docker compose --project-directory "$EXISTING_INSTALL_DIR" --env-file "$main_record" \
+    -f "$EXISTING_INSTALL_DIR/docker-compose.yml" \
+    -f "$EXISTING_INSTALL_DIR/docker-compose.cells-main.yml" --profile cells-main "$@"
+}
+
+main_has_no_active_cells() {
+  docker run --rm --network none --read-only --entrypoint node \
+    -v "$EXISTING_INSTALL_DIR/cell-data:/cell-data:ro,z" "$main_image" -e '
+      const { CellAwgBootstrapStore } = require("/app/lib/CellAwgBootstrapStore");
+      new CellAwgBootstrapStore("/cell-data/bootstrap.json").read().then(({ invitations }) => {
+        process.exitCode = Number(invitations.some(row => row.status === "consumed" ||
+          (row.status === "pending" && row.expiresAt > Date.now())));
+      }).catch(() => { process.exitCode = 2; });' >/dev/null
+}
+
+remove_owned_main_policies() {
+  docker run --rm --network host --cap-add NET_ADMIN --read-only \
+    --tmpfs /tmp:mode=0700,size=32m --entrypoint node \
+    -v "$EXISTING_INSTALL_DIR/cell-data:/cell-data:ro,z" "$main_image" -e '
+      const { CellNftTransaction } = require("/app/lib/CellNftTransaction");
+      const { CellRoutingGuard } = require("/app/lib/CellRoutingGuard");
+      const { runNftBatch } = require("/app/lib/NftBatchRunner");
+      const { runProcess } = require("/app/lib/ProcessRunner");
+      async function remove() {
+        const policies = [
+          ["bootstrap", "firewall.json", "awg_easy_3_bootstrap", "awg_easy_3_bootstrap_guard"],
+          ["permanent", "firewall.json", "awg_easy_3_control", "awg_easy_3_control_guard"],
+          ["routing-runtime", "policy.json", "awg_easy_3_routes", "awg_easy_3_routing_guard"],
+        ];
+        const objects = policies.flatMap(([directory, filename, table, guardTable]) => [
+          new CellNftTransaction({ journalPath: `/cell-data/${directory}/${filename}`, table, activateGuard: () => {} }),
+          new CellRoutingGuard({ journalPath: `/cell-data/${directory}/guard.json`, table: guardTable }),
+        ]);
+        const plans = await Promise.all(objects.map(async object => object.plan(object.candidates(await object.load()), null)));
+        const nftables = plans.flatMap(plan => plan.batch.nftables);
+        if (nftables.length) await runNftBatch(runProcess, JSON.stringify({ nftables }), "/tmp");
+        if ((await Promise.all(objects.map(object => object.current()))).some(Boolean)) throw new Error("Main policies still active");
+      }
+      remove().catch(() => { process.exitCode = 1; });'
+}
+
 remove_existing_installation() {
-  if [ -e "$EXISTING_INSTALL_DIR/.env.cells-main" ] \
-    || [ -L "$EXISTING_INSTALL_DIR/.env.cells-main" ] \
-    || docker container inspect awg-easy-3-main-cell >/dev/null 2>&1; then
-    die 'Main Node state exists; removal is disabled until Cell-safe removal and backup are implemented'
+  main_record="$EXISTING_INSTALL_DIR/.env.cells-main"
+  remove_main=false
+  if [ -e "$main_record" ] || [ -L "$main_record" ]; then
+    [ -f "$main_record" ] && [ ! -L "$main_record" ] \
+      && [ "$(stat -c '%u:%a:%h' "$main_record")" = '0:600:1' ] \
+      && [ -d "$EXISTING_INSTALL_DIR/cell-data" ] && [ ! -L "$EXISTING_INSTALL_DIR/cell-data" ] \
+      && [ -d "$EXISTING_INSTALL_DIR/cell-status" ] && [ ! -L "$EXISTING_INSTALL_DIR/cell-status" ] \
+      || die 'Cannot verify the Main Node installation record.'
+    main_image=$(sed -n 's/^AWG_IMAGE=//p' "$main_record")
+    printf '%s\n' "$main_image" | grep -Eq '^sha256:[a-f0-9]{64}$' \
+      || die 'Cannot verify the Main Node installation record.'
+    remove_main=true
+  elif docker container inspect awg-easy-3-main-cell >/dev/null 2>&1; then
+    die 'Cannot verify the Main Node installation record.'
   fi
   confirm_data_removal || die "removal cancelled; the existing installation was left unchanged"
   if ! awg_easy_acquire_update_lock; then
@@ -413,10 +525,24 @@ remove_existing_installation() {
   AWG_EASY_UPDATE_STAGE=
   trap awg_easy_update_cleanup 0
   trap 'awg_easy_update_cleanup; exit 1' HUP INT TERM
+  if [ "$remove_main" = true ]; then
+    main_has_no_active_cells || die 'Remove connected Cells and let pending invitations expire before removing the Main Node.'
+    main_was_running=$(docker inspect -f '{{.State.Running}}' awg-easy-3-main-cell 2>/dev/null || true)
+    installed_main_compose stop main-cell
+    if ! main_has_no_active_cells; then
+      if [ "$main_was_running" = true ]; then installed_main_compose start main-cell; fi
+      die 'Remove connected Cells and let pending invitations expire before removing the Main Node.'
+    fi
+  fi
   info "Disabling the AWG-Easy 3 automatic update hook"
   awg_easy_auto_update_disable
   info "Stopping only the AWG-Easy 3 Compose service"
-  docker compose --project-directory "$EXISTING_INSTALL_DIR" -f "$EXISTING_INSTALL_DIR/docker-compose.yml" down --remove-orphans
+  if [ "$remove_main" = true ]; then
+    installed_main_compose down --remove-orphans
+    remove_owned_main_policies || die 'Cannot remove Main Node network policies safely. Installation records were kept.'
+  else
+    docker compose --project-directory "$EXISTING_INSTALL_DIR" -f "$EXISTING_INSTALL_DIR/docker-compose.yml" down --remove-orphans
+  fi
   if ip link show dev awg0 >/dev/null 2>&1; then
     info "Removing the residual owned AWG interface"
     ip link delete dev awg0 || die "failed to remove the owned AWG interface; settings were preserved"
@@ -447,6 +573,10 @@ remove_existing_installation() {
   fi
   case "$EXISTING_INSTALL_DIR" in /|'' ) die "refusing to remove data from an unsafe project path" ;; esac
   rm -rf -- "$EXISTING_INSTALL_DIR/data"
+  if [ "$remove_main" = true ]; then
+    rm -rf -- "$EXISTING_INSTALL_DIR/cell-data" "$EXISTING_INSTALL_DIR/cell-status"
+    rm -f -- "$main_record" /etc/sysctl.d/99-awg-easy-3-main.conf /etc/sysctl.d/99-awg-easy-3-user.conf
+  fi
   rm -f -- /etc/sysctl.d/99-awg-easy-3.conf
   rm -f -- /etc/modules-load.d/awg-easy-3.conf
   rm -f -- /usr/local/sbin/awg-easy-3 /etc/awg-easy-3-install-dir
@@ -469,10 +599,7 @@ if [ -n "$EXISTING_INSTALL_DIR" ] && { [ "$INSTALL_ACTION" = uninstall ] || [ "$
   fi
 fi
 
-if [ ! -c /dev/net/tun ]; then
-  has_command modprobe && modprobe tun >/dev/null 2>&1 || true
-fi
-[ -c /dev/net/tun ] || die "/dev/net/tun is unavailable on this VPS"
+ensure_tun
 
 [ ! -e data/state.json ] || die "AWG-Easy 3 is already initialized in %s/data" "$SCRIPT_DIR"
 choose_endpoint_host
@@ -669,18 +796,33 @@ awg_easy_install_selinux_socket_watch || die "unable to install the AWG UAPI SEL
 awg_install_wan=$(ip -4 route get 1.1.1.1 | awk '{ for (i=1;i<=NF;i++) if ($i=="dev") { print $(i+1); exit } }')
 awg_easy_configure_firewalld "$awg_install_wan" "$AWG_PORT_VALUE" awg0 \
   || die "unable to configure firewalld for AWG"
-docker compose run --rm --no-deps \
-  -e AWG_HOST="$AWG_HOST_VALUE" \
-  -e AWG_EGRESS_IPV4="$AWG_EGRESS_IPV4_VALUE" \
-  -e AWG_PORT="$AWG_PORT_VALUE" \
-  -e AWG_PANEL_PORT="$AWG_PANEL_PORT_VALUE" \
-  -e AWG_LANG="$AWG_LANG_VALUE" \
-  awg-easy init
+initialize_panel() {
+  docker compose run --rm --no-deps \
+    -e AWG_HOST="$AWG_HOST_VALUE" \
+    -e AWG_EGRESS_IPV4="$AWG_EGRESS_IPV4_VALUE" \
+    -e AWG_PORT="$AWG_PORT_VALUE" \
+    -e AWG_PANEL_PORT="$AWG_PANEL_PORT_VALUE" \
+    -e AWG_LANG="$AWG_LANG_VALUE" \
+    awg-easy init
+}
+if [ "$INSTALL_ACTION" = restore ]; then
+  initialize_panel >/dev/null
+else
+  initialize_panel
+fi
 
 info "Starting AWG-Easy 3"
 docker compose up -d awg-easy
 awg_easy_wait_healthy || die "AWG-Easy 3 did not become healthy; automatic updates were not enabled"
 install_management_command
+
+if [ "$INSTALL_ACTION" = restore ]; then
+  "$SCRIPT_DIR/restore.sh" "$RESTORE_ARCHIVE" "$RESTORE_KEY_FILE" \
+    || die 'Restore failed. Use awg-easy-3 restore to continue on this server.'
+else
+  "$SCRIPT_DIR/enable-main-node.sh" && awg_easy_wait_healthy \
+    || die 'Main Node startup failed. Use sudo awg-easy-3 enable-main-node to retry.'
+fi
 
 if [ -n "${AWG_IMAGE:-}" ]; then
   info "Custom image selected; automatic stable updates are not enabled"
@@ -704,7 +846,7 @@ message 'Panel language: %s\n' "$AWG_LANG_VALUE"
 message 'The panel has no public TCP listener. Connect the first Home profile, then open http://10.8.0.1:%s\n' "$AWG_PANEL_PORT_VALUE"
 message 'If your provider has a cloud firewall, allow inbound UDP %s manually.\n' "$AWG_PORT_VALUE"
 message 'Run sudo awg-easy-3 from any directory to manage, uninstall or reinstall the panel.\n'
-if ! "$SCRIPT_DIR/awg-easy-3" first-profile; then
+if [ "$INSTALL_ACTION" != restore ] && ! "$SCRIPT_DIR/awg-easy-3" first-profile; then
   message 'First profile link unavailable. To retry, run sudo awg-easy-3 first-profile.\n' >&2
 fi
 if [ -z "${AWG_IMAGE:-}" ]; then

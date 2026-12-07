@@ -24,7 +24,7 @@ test('Main installer exports only validated public panel metadata', () => {
     interfaceName: '../foreign' } }), /Invalid persisted/);
 });
 
-test('Main installer is opt-in, preserves the existing panel and pins its running image', () => {
+test('ordinary installation starts Main and cold restore uses a standalone staging panel', () => {
   assert.match(installer, /docker compose exec -T awg-easy test -r \/app\/main-cell-install-info\.js/);
   assert.match(installer, /docker inspect -f '\{\{\.Image\}\}' awg-easy-3/);
   assert.match(installer, /compose up -d --no-deps main-cell/);
@@ -45,5 +45,6 @@ test('Main installer is opt-in, preserves the existing panel and pins its runnin
   assert.match(manager, /issue-cell\)[\s\S]*compose exec -T main-cell node \/app\/main-cell-cli\.js issue-auto/);
   assert.match(manager, /--env-file "\$project_dir\/\.env\.cells-main"/);
   assert.match(manager, /compose stop main-cell awg-easy/);
-  assert.match(baseInstaller, /Main Node state exists; removal is disabled/);
+  assert.match(baseInstaller, /if \[ "\$INSTALL_ACTION" = restore \]; then\s+"\$SCRIPT_DIR\/restore\.sh" "\$RESTORE_ARCHIVE" "\$RESTORE_KEY_FILE"[\s\S]*?else\s+"\$SCRIPT_DIR\/enable-main-node\.sh"/);
+  assert.match(baseInstaller, /installed_main_compose stop main-cell\s+if ! main_has_no_active_cells/);
 });

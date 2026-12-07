@@ -13,7 +13,7 @@ An intentionally small Docker web panel for **AmneziaWG 3.x**. This is an indepe
 - Create and export VPN profiles in a browser; manage a panel accessible only inside the VPN.
 - Build a private network with Home clients, or give Guest clients Internet-only access.
 - Control IPv4/IPv6 per client, inspect live diagnostics, and install or update with a command.
-- Use Cells as extra VPN entry points or Internet exits and manage profiles and routes from one Main Node.
+- Use [Cells](#nodes-and-cells) as extra VPN entry points or Internet exits and manage profiles and routes from one Main Node.
 
 ## Installation and first login
 
@@ -37,9 +37,11 @@ For `vpn://` links, you can use **[AmneziaVPN 5.0.0.5 or later](https://github.c
 
 Allow the selected UDP port in your provider's firewall, connect with the Home profile, then open `http://10.8.0.1:51821` or the internal address printed by the installer.
 
-### If you are installing a Cell
+### If you are installing a [Cell](#nodes-and-cells)
 
-On the server running the panel, enable the Main Node with `sudo awg-easy-3 enable-main-node` and select **Add Cell** to generate a one-time invitation. On a separate Linux VPS with Docker Compose v2, iproute2 and nftables, pull the same image version used by the Main Node and run `sudo env AWG_IMAGE=IMAGE_REFERENCE ./install-cell.sh` from the project directory. Paste the invitation when prompted. Manage the Cell's profiles from the Main Node panel. Allow the ports printed by the Cell installer in the provider firewall.
+Select **Add [Cell](#nodes-and-cells)** on the Main Node panel and copy the one-time invitation. A regular installation enables the Main Node automatically.
+
+On a separate Linux VPS, run `sudo ./install.sh --slave INVITATION_CODE` from the project directory. The installer downloads the image for you. To enter the code at a hidden prompt, run `sudo ./install.sh --slave`. Allow the ports printed by the installer in your provider's firewall.
 
 ### Add the panel as an app
 
@@ -57,15 +59,15 @@ Update with `sudo awg-easy-3 update`, not `reinstall`: existing clients, keys, p
 
 No profile re-import is required. Container replacement can briefly interrupt the VPN connection.
 
-When run again in an interactive terminal, the installer detects its existing installation even when launched from a different fresh clone and offers to keep it, uninstall it, or reinstall it from scratch. The latter two actions require confirmation and permanently delete every AWG-Easy 3 client, key, password, and setting. Non-interactive automation can use `--uninstall` or `--reinstall`. Removal stops only this Compose service and deletes only its data and sysctl file; Docker itself, foreign containers, images, networks, firewall rules, and the host's current forwarding values are left untouched.
+When run again in an interactive terminal, the installer detects its existing installation even when launched from a different fresh clone and offers to keep it, uninstall it, or reinstall it from scratch. The latter two actions require confirmation and permanently delete every AWG-Easy 3 client, key, password, and setting. Non-interactive automation can use `--uninstall` or `--reinstall`. Removal stops only this project's Compose services and deletes their data and sysctl files; Docker itself, foreign containers, images, networks, firewall rules, and the host's current forwarding values are left untouched. Before removing or reinstalling a Main Node, remove its connected [Cells](#nodes-and-cells) and let pending invitations expire.
 
 After installation, run `sudo awg-easy-3` from any directory to open the same management menu. `sudo awg-easy-3 --uninstall` and `sudo awg-easy-3 --reinstall` are also available without locating the project directory.
 
-On systemd and OpenRC installations, the installer enables a stable-release check five minutes after startup, then every 24 hours. systemd uses its timer; OpenRC uses a sleeping service worker. No cron job or extra container is installed. Prereleases are ignored; no replacement occurs when the version is current or the panel was deliberately stopped. A candidate image is downloaded and validated before replacement; clients, keys, password, ports and settings are retained. A download failure leaves the running version untouched, while a failed container health check restores the previous release. Unsupported init systems retain manual updates. Coordinated Main/Cell updates remain gated in this development branch.
+On systemd and OpenRC installations, the installer enables a stable-release check five minutes after startup, then every 24 hours. systemd uses its timer; OpenRC uses a sleeping service worker. No cron job or extra container is installed. Prereleases are ignored; no replacement occurs when the version is current or the panel was deliberately stopped. A candidate image is downloaded and validated before replacement; clients, keys, password, ports and settings are retained. A download failure leaves the running version untouched, while a failed container health check restores the previous release. Unsupported init systems retain manual updates.
 
-Common commands include `sudo awg-easy-3 start|stop|restart|status|settings|logs|diagnose|update`, plus `reset-password`, `export-client NAME`, `uninstall`, and `reinstall`. Manage the boot check with `sudo awg-easy-3 auto-update status|enable|disable|run`; in particular, `sudo awg-easy-3 auto-update disable` turns the default on-boot check off. Run `sudo awg-easy-3 help` for the complete built-in reference.
+Common commands include `sudo awg-easy-3 start|stop|restart|status|settings|logs|diagnose|update`, plus `reset-password`, `export-client NAME`, `uninstall`, and `reinstall`. Manage the boot check with `sudo awg-easy-3 auto-update status|enable|disable|run`; in particular, `sudo awg-easy-3 auto-update disable` turns the default on-boot check off. Run `sudo awg-easy-3 help` for the complete built-in reference. [Cells](#nodes-and-cells) keep following the Main Node's version, including after a manual Main Node update. An offline Cell updates when it reconnects.
 
-Under **Configuration backup**, you can download an encrypted archive and a separate recovery key file. To move to a new server, install the panel there first, then run `sudo awg-easy-3 restore /path/to/configuration.awgbackup /path/to/recovery-key.txt`. Restore recovers profiles, settings and control of the Cells. To reconnect the Cells, use the latest backup they acknowledged. See the [restore guide (Russian)](docs/INSTALLATION_RESTORE_20261106.ru.md).
+Under **Configuration backup**, you can download an encrypted archive and a separate recovery key file. To move to a new server, run `sudo ./install.sh --restore /path/to/configuration.awgbackup /path/to/recovery-key.txt` with absolute paths to both files. Restore recovers profiles, settings and control of the [Cells](#nodes-and-cells). To reconnect the [Cells](#nodes-and-cells), use the latest backup they acknowledged. See the [restore guide (Russian)](docs/INSTALLATION_RESTORE_20261106.ru.md).
 
 ## Technical features
 
@@ -92,11 +94,13 @@ Expand **Access settings** on a client card to allow IPv4 and IPv6 independently
 
 Each client's Access settings can disable filtering, block selected countries or allow only those countries. Enter country names in the panel language or two-letter codes, separated by commas, then save. No VPN profile reimport is needed.
 
-This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 in both VPN ↔ internet directions, including established connections. Home access to the panel and other Home clients is unchanged. Applications excluded from the VPN are outside its scope; there is no automatic direct fallback. If traffic needs a different route, keep it in the VPN and use the country-based exit settings to send it through a Cell. An IP country does not guarantee a service's nationality, accuracy or protection from VPN detection. Requests to an external DNS resolver may also be blocked.
+This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 in both VPN ↔ internet directions, including established connections. Home access to the panel and other Home clients is unchanged. Applications excluded from the VPN are outside its scope; there is no automatic direct fallback. If traffic needs a different route, keep it in the VPN and use the country-based exit settings to send it through a [Cell](#nodes-and-cells). An IP country does not guarantee a service's nationality, accuracy or protection from VPN detection. Requests to an external DNS resolver may also be blocked.
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) is downloaded and updated automatically. Failed updates retain the previous database; without a usable database, an active filter denies internet access. The panel displays database status. See the [implementation and test report](docs/GEOIP_DATABASE.md).
 
 **Downgrade:** first enabling GeoIP promotes saved state to v2, even if filters are later disabled. Version 0.1.5 cannot read it. Keep a protected data backup before enabling this feature; simply reverting the image is not supported afterward.
+
+<a name="nodes-and-cells"></a>
 
 ### How do Nodes and Cells relate to Amnezia Cascade?
 

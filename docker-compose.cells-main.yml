@@ -1,5 +1,4 @@
-# Opt-in Main Node service for an existing AWG-Easy 3 panel.
-# Enable only with enable-main-node.sh; never started by the base installer.
+# Main Node services are attached by enable-main-node.sh after panel bootstrap.
 services:
   awg-easy:
     volumes:

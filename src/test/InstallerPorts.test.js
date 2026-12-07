@@ -53,6 +53,17 @@ test('installer validates only explicitly supplied UDP ports before preflight', 
   succeeds(run('set -- --port 45321\n' + options + '\nprintf "%s:%s" "$AWG_PORT_EXPLICIT" "$AWG_PORT_VALUE"', ''), '1:45321');
 });
 
+test('unified installer parses the Cell role and excludes incompatible actions', shellOptions, () => {
+  const options = before('[ "$(id -u)" -eq 0 ]');
+  const selected = '\nprintf "%s:%s:%s" "$INSTALL_ACTION" "$CELL_INVITATION" "$AWG_LANG_VALUE"';
+  succeeds(run('set -- --slave synthetic-invitation --lang en\n' + options + selected, ''), 'cell:synthetic-invitation:en');
+  succeeds(run('set -- --slave --lang es\n' + options + selected, ''), 'cell::es');
+  fails(run('set -- --slave --uninstall\n' + options, ''), /cannot be used together/);
+  fails(run('set -- --slave --port 51820\n' + options, ''), /selects its own ports/);
+  fails(run('set -- --slave invalid-invitation!\n' + options, ''), /Invalid Cell invitation code/);
+  fails(run('set -- --restore /archive\n' + options, ''), /absolute paths/);
+});
+
 test('random port entropy maps both inclusive range boundaries and retries rejected draws', shellOptions, () => {
   succeeds(run('od() { printf " 0\\n"; }\nrandom_port_candidate'), '20000');
   succeeds(run('od() { printf " 40000\\n"; }\nrandom_port_candidate'), '60000');
@@ -88,9 +99,9 @@ test('when UDP 443 is occupied, the random fallback skips occupied ports and 518
 });
 
 test('random selector bounds retries when all candidates are busy', shellOptions, () => {
-  fails(run(`${freePorts}
+  fails(run(`
     random_port_candidate() { printf '40000'; }
-    ss() { printf 'UNCONN occupied'; }
+    port_in_use() { return 0; }
     choose_default_udp_port
   `), /after 128 attempts; use --port UDP_PORT/);
 });

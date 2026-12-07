@@ -68,7 +68,7 @@ for (const [index, language] of languages.entries()) {
     assert.equal(prompt.status, 0, prompt.stderr);
     assert.equal(prompt.stdout, 'vpn.example.com');
     assert.ok(prompt.stderr.includes(row('DNS name: ')));
-    const complete = run(`${functions}\nAWG_HOST_VALUE=vpn.example.com; AWG_PORT_VALUE=44444; AWG_PANEL_PORT_VALUE=51821\n`
+    const complete = run(`${functions}\nINSTALL_ACTION=install; AWG_HOST_VALUE=vpn.example.com; AWG_PORT_VALUE=44444; AWG_PANEL_PORT_VALUE=51821\n`
       + installer.slice(installer.indexOf("message '\\nInstallation complete.")), { AWG_LANG: language, AWG_IMAGE: 'local' });
     assert.equal(complete.status, 0, complete.stderr);
     assert.ok(complete.stdout.startsWith(row('\nInstallation complete.\n')));

@@ -53,8 +53,13 @@ if [ ! -e "$env_file" ]; then
   if docker inspect network-relay >/dev/null 2>&1; then
     die 'Cell container exists without an installation record'
   fi
-  [ "${AWG_IMAGE+x}" = x ] && [ -n "$AWG_IMAGE" ] \
-    || die 'set AWG_IMAGE to the tested Cell-capable image before installation'
+  if [ -z "${AWG_IMAGE:-}" ]; then
+    IFS= read -r release_version < VERSION || die 'Cell release version is unavailable'
+    printf '%s\n' "$release_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$' \
+      || die 'invalid Cell release version'
+    AWG_IMAGE="ghcr.io/alexsemenovru/awg-easy-3:$release_version"
+    docker pull --platform linux/amd64 "$AWG_IMAGE" || die 'cannot download the Cell release image'
+  fi
   case "$AWG_IMAGE" in -*|*[!A-Za-z0-9_./:@-]*|'') die 'unsafe Cell image reference' ;; esac
   docker image inspect "$AWG_IMAGE" >/dev/null 2>&1 \
     || die 'Cell image is not available locally; pull or load the tested image first'

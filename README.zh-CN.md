@@ -13,7 +13,7 @@
 - 在浏览器中创建和导出 VPN 配置；面板本身仅能在 VPN 内访问。
 - 通过 Home 客户端组成私有网络，或为 Guest 客户端仅提供互联网访问。
 - 按客户端控制 IPv4/IPv6、查看连接诊断，并通过简单命令安装或更新。
-- 单元可提供额外的 VPN 接入点和互联网出口，配置与路由统一由主节点面板管理。
+- [单元](#nodes-and-cells)可提供额外的 VPN 接入点和互联网出口，配置与路由统一由主节点面板管理。
 
 ## 安装与首次登录
 
@@ -37,9 +37,11 @@ Windows 和 Android 推荐使用 **AmneziaWG 3.1**。安装程序会显示面板
 
 在提供商的防火墙中放行选定的 UDP 端口，使用 Home 配置连接，然后打开 `http://10.8.0.1:51821` 或安装程序显示的内部地址。
 
-### 如果要安装单元
+### 如果要安装[单元](#nodes-and-cells)
 
-在运行面板的服务器上执行 `sudo awg-easy-3 enable-main-node` 启用主节点，然后选择**添加单元**以生成一次性邀请。在另一台已安装 Docker Compose v2、iproute2 和 nftables 的 Linux VPS 上，拉取与主节点同版本的镜像，并在项目目录运行 `sudo env AWG_IMAGE=IMAGE_REFERENCE ./install-cell.sh`。按提示粘贴邀请码。单元的配置可在主节点面板中管理。请在提供商的防火墙中放行单元安装程序显示的端口。
+在主节点面板中选择**添加[单元](#nodes-and-cells)**并复制一次性邀请码。常规安装会自动启用主节点。
+
+在另一台 Linux VPS 的项目目录中运行 `sudo ./install.sh --slave INVITATION_CODE`。安装程序会自动拉取镜像。也可以运行 `sudo ./install.sh --slave`，按提示隐藏输入邀请码。请在提供商的防火墙中放行安装程序显示的端口。
 
 ### 将面板添加为应用
 
@@ -57,9 +59,9 @@ sudo awg-easy-3 update
 
 无需重新导入配置。替换容器时，VPN 连接可能短暂中断。
 
-在交互式终端中再次运行时，安装程序会检测现有安装，并提供保留、完全卸载或从零重新安装三个选项。后两项需要确认，并会永久删除 AWG-Easy 3 的所有客户端、密钥、密码和设置。自动化环境可使用 `--uninstall` 或 `--reinstall`。卸载只停止本项目的 Compose 服务并删除其数据和专用 sysctl 文件；Docker、其他容器、镜像、网络、防火墙规则以及主机当前的转发值均不会被修改。
+在交互式终端中再次运行时，安装程序会检测现有安装，并提供保留、完全卸载或从零重新安装三个选项。后两项需要确认，并会永久删除 AWG-Easy 3 的所有客户端、密钥、密码和设置。自动化环境可使用 `--uninstall` 或 `--reinstall`。卸载只停止本项目的 Compose 服务并删除这些服务的数据和专用 sysctl 文件；Docker、其他容器、镜像、网络、防火墙规则以及主机当前的转发值均不会被修改。移除或重装主节点前，请先移除已连接的[单元](#nodes-and-cells)，并等待未使用的邀请码过期。
 
-在 systemd 和 OpenRC 系统上，默认在启动五分钟后检查稳定版本，之后每 24 小时检查一次。systemd 使用定时器，OpenRC 使用休眠等待的服务进程；不安装 cron 或额外容器。预发布版本会被忽略；版本已是最新或面板被有意停止时，不会执行替换。候选镜像会在替换前下载并验证，客户端、密钥、密码、端口和设置均保留。网络失败不会改动工作版本，健康检查失败会恢复上一版本。其他 init 系统仍可手动更新。在此开发分支中，主节点与单元的协调更新尚未完成，仍受保护性限制。
+在 systemd 和 OpenRC 系统上，默认在启动五分钟后检查稳定版本，之后每 24 小时检查一次。systemd 使用定时器，OpenRC 使用休眠等待的服务进程；不安装 cron 或额外容器。预发布版本会被忽略；版本已是最新或面板被有意停止时，不会执行替换。候选镜像会在替换前下载并验证，客户端、密钥、密码、端口和设置均保留。网络失败不会改动工作版本，健康检查失败会恢复上一版本。其他 init 系统仍可手动更新。
 
 ```bash
 sudo awg-easy-3 help
@@ -69,9 +71,9 @@ sudo awg-easy-3 reset-password
 sudo awg-easy-3 export-client "Home admin"
 ```
 
-还可从任意目录使用 `start`、`stop`、`restart`、`settings`、`logs`、`diagnose`、`uninstall` 和 `reinstall`。使用 `sudo awg-easy-3 auto-update status|enable|disable|run` 管理启动后检查；若要关闭默认启用的功能，请运行 `sudo awg-easy-3 auto-update disable`。
+还可从任意目录使用 `start`、`stop`、`restart`、`settings`、`logs`、`diagnose`、`uninstall` 和 `reinstall`。使用 `sudo awg-easy-3 auto-update status|enable|disable|run` 管理启动后检查；若要关闭默认启用的功能，请运行 `sudo awg-easy-3 auto-update disable`。[单元](#nodes-and-cells)会继续自动跟随主节点版本，手动更新主节点后也是如此。离线单元会在重新连接后更新。
 
-在**配置备份**中可以下载加密归档和单独的恢复密钥文件。迁移到新服务器时，先安装面板，再运行 `sudo awg-easy-3 restore /path/to/configuration.awgbackup /path/to/recovery-key.txt`。恢复会还原配置、设置和对单元的管理权限。重新连接单元时，请使用这些单元已确认收到的最新备份。详见[恢复指南（俄语）](docs/INSTALLATION_RESTORE_20261106.ru.md)。
+在**配置备份**中可以下载加密归档和单独的恢复密钥文件。迁移到新服务器时，运行 `sudo ./install.sh --restore /path/to/configuration.awgbackup /path/to/recovery-key.txt`，为两个文件指定绝对路径。恢复会还原配置、设置和对[单元](#nodes-and-cells)的管理权限。重新连接[单元](#nodes-and-cells)时，请使用这些[单元](#nodes-and-cells)已确认收到的最新备份。详见[恢复指南（俄语）](docs/INSTALLATION_RESTORE_20261106.ru.md)。
 
 ## 技术功能
 
@@ -96,11 +98,13 @@ sudo awg-easy-3 export-client "Home admin"
 
 在每个客户端的访问设置中，可以关闭过滤、阻止所选国家或仅允许所选国家。输入面板语言的国家名称或两字母代码，以逗号分隔，然后保存。无需重新导入 VPN 配置。
 
-这是 IP 地址范围过滤，不是域名过滤：nftables 对 VPN ↔ 互联网两个方向的 IPv4 和 IPv6 流量进行检查，包括已建立的连接。Home 客户端访问面板及其他 Home 客户端不受影响。排除在 VPN 之外的应用不受此过滤控制，也不会自动切换为直连。如果流量需要改用其他路径，请将其保留在 VPN 内，再通过按国家选择出口的设置将该流量发往指定单元。IP 所属国家不代表服务所属国家，也不保证准确性或避免 VPN 检测。访问外部 DNS 解析器的请求也可能被阻止。
+这是 IP 地址范围过滤，不是域名过滤：nftables 对 VPN ↔ 互联网两个方向的 IPv4 和 IPv6 流量进行检查，包括已建立的连接。Home 客户端访问面板及其他 Home 客户端不受影响。排除在 VPN 之外的应用不受此过滤控制，也不会自动切换为直连。如果流量需要改用其他路径，请将其保留在 VPN 内，再通过按国家选择出口的设置将该流量发往指定[单元](#nodes-and-cells)。IP 所属国家不代表服务所属国家，也不保证准确性或避免 VPN 检测。访问外部 DNS 解析器的请求也可能被阻止。
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) 数据库自动下载和更新。更新失败时保留原数据库；没有可用数据库时，已启用的过滤器会拒绝互联网访问。面板显示数据库状态。参见[实现与测试报告](docs/GEOIP_DATABASE.md)。
 
 **降级注意：**首次启用 GeoIP 后，数据格式变为 v2，即使随后关闭过滤器也不会恢复。0.1.5 无法读取此格式。启用前请妥善备份数据；启用后不支持仅通过切换回旧镜像来降级。
+
+<a name="nodes-and-cells"></a>
 
 ### 节点和单元与 Amnezia Cascade 有什么关系？
 

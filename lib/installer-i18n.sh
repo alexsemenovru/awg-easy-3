@@ -227,6 +227,22 @@ awg_installer_format() {
         zh-cn) printf '%s' '       sudo ./install.sh --reinstall [安装选项]\n' ;;
         *) printf '%s' '       sudo ./install.sh --reinstall [installation options]\n' ;;
       esac ;;
+    '       sudo ./install.sh --slave [INVITATION]\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' '       sudo ./install.sh --slave [КОД_ПРИГЛАШЕНИЯ]\n' ;;
+        fa) printf '%s' '       sudo ./install.sh --slave [کد_دعوت]\n' ;;
+        es) printf '%s' '       sudo ./install.sh --slave [CODIGO_DE_INVITACION]\n' ;;
+        zh-cn) printf '%s' '       sudo ./install.sh --slave [邀请码]\n' ;;
+        *) printf '%s' '       sudo ./install.sh --slave [INVITATION]\n' ;;
+      esac ;;
+    '       sudo ./install.sh --restore ARCHIVE KEY_FILE [installation options]\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' '       sudo ./install.sh --restore АРХИВ ФАЙЛ_КЛЮЧА [параметры установки]\n' ;;
+        fa) printf '%s' '       sudo ./install.sh --restore آرشیو فایل_کلید [گزینه‌های نصب]\n' ;;
+        es) printf '%s' '       sudo ./install.sh --restore ARCHIVO FICHERO_DE_CLAVE [opciones de instalación]\n' ;;
+        zh-cn) printf '%s' '       sudo ./install.sh --restore 归档 密钥文件 [安装选项]\n' ;;
+        *) printf '%s' '       sudo ./install.sh --restore ARCHIVE KEY_FILE [installation options]\n' ;;
+      esac ;;
     '\nMissing runtime packages are installed with the system package manager.\n')
       case "${AWG_LANG_VALUE:-en}" in
         ru) printf '%s' '\nНедостающие пакеты устанавливаются системным менеджером пакетов.\n' ;;
@@ -235,13 +251,93 @@ awg_installer_format() {
         zh-cn) printf '%s' '\n缺少的运行包将通过系统包管理器安装。\n' ;;
         *) printf '%s' '\nMissing runtime packages are installed with the system package manager.\n' ;;
       esac ;;
-    'Without --port or AWG_PORT, a random free UDP port from 20000 to 60000 is chosen.\n')
+    'Choose one installation action.')
       case "${AWG_LANG_VALUE:-en}" in
-        ru) printf '%s' 'Без --port или AWG_PORT выбирается свободный случайный UDP-порт от 20000 до 60000.\n' ;;
-        fa) printf '%s' 'بدون --port یا AWG_PORT یک پورت آزاد UDP تصادفی از 20000 تا 60000 انتخاب می‌شود.\n' ;;
-        es) printf '%s' 'Sin --port ni AWG_PORT se elige un puerto UDP libre al azar entre 20000 y 60000.\n' ;;
-        zh-cn) printf '%s' '未设置 --port 或 AWG_PORT 时，将在 20000 至 60000 中随机选择空闲 UDP 端口。\n' ;;
-        *) printf '%s' 'Without --port or AWG_PORT, a random free UDP port from 20000 to 60000 is chosen.\n' ;;
+        ru) printf '%s' 'Выберите одно действие установки.' ;;
+        fa) printf '%s' 'یک اقدام نصب را انتخاب کنید.' ;;
+        es) printf '%s' 'Elija una sola acción de instalación.' ;;
+        zh-cn) printf '%s' '请选择一种安装操作。' ;;
+        *) printf '%s' 'Choose one installation action.' ;;
+      esac ;;
+    'Use --restore ARCHIVE KEY_FILE with absolute paths.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Для --restore АРХИВ ФАЙЛ_КЛЮЧА укажите абсолютные пути.' ;;
+        fa) printf '%s' 'برای --restore مسیر مطلق آرشیو و فایل کلید را وارد کنید.' ;;
+        es) printf '%s' 'Use --restore ARCHIVO FICHERO_DE_CLAVE con rutas absolutas.' ;;
+        zh-cn) printf '%s' '请为 --restore 指定归档和密钥文件的绝对路径。' ;;
+        *) printf '%s' 'Use --restore ARCHIVE KEY_FILE with absolute paths.' ;;
+      esac ;;
+    'Cell installation selects its own ports.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Установщик Ячейки выбирает порты автоматически.' ;;
+        fa) printf '%s' 'نصب‌کنندهٔ سلول پورت‌ها را خودکار انتخاب می‌کند.' ;;
+        es) printf '%s' 'El instalador de la Celda elige los puertos automáticamente.' ;;
+        zh-cn) printf '%s' '单元安装程序会自动选择端口。' ;;
+        *) printf '%s' 'Cell installation selects its own ports.' ;;
+      esac ;;
+    'Invalid Cell invitation code.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимый код приглашения Ячейки.' ;;
+        fa) printf '%s' 'کد دعوت سلول نامعتبر است.' ;;
+        es) printf '%s' 'El código de invitación de la Celda no es válido.' ;;
+        zh-cn) printf '%s' '单元邀请码无效。' ;;
+        *) printf '%s' 'Invalid Cell invitation code.' ;;
+      esac ;;
+    'Restore requires a regular archive file and a separate recovery key file.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Для восстановления нужны обычный файл архива и отдельный файл ключа восстановления.' ;;
+        fa) printf '%s' 'بازیابی به یک فایل آرشیو عادی و فایل جداگانهٔ کلید نیاز دارد.' ;;
+        es) printf '%s' 'La restauración requiere un archivo de copia y un archivo de clave de recuperación independiente.' ;;
+        zh-cn) printf '%s' '恢复需要普通归档文件和单独的恢复密钥文件。' ;;
+        *) printf '%s' 'Restore requires a regular archive file and a separate recovery key file.' ;;
+      esac ;;
+    'Install the Cell on a server without an existing AWG-Easy 3 panel.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Установите Ячейку на сервере без существующей панели AWG-Easy 3.' ;;
+        fa) printf '%s' 'سلول را روی سروری نصب کنید که پنل AWG-Easy 3 روی آن نصب نشده باشد.' ;;
+        es) printf '%s' 'Instale la Celda en un servidor sin un panel AWG-Easy 3 existente.' ;;
+        zh-cn) printf '%s' '请在没有现有 AWG-Easy 3 面板的服务器上安装单元。' ;;
+        *) printf '%s' 'Install the Cell on a server without an existing AWG-Easy 3 panel.' ;;
+      esac ;;
+    'Use --restore on a new server, or run awg-easy-3 restore on a standalone panel.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Используйте --restore на новом сервере или awg-easy-3 restore на отдельно подготовленной панели.' ;;
+        fa) printf '%s' 'روی سرور جدید از --restore و روی پنل مستقل از awg-easy-3 restore استفاده کنید.' ;;
+        es) printf '%s' 'Use --restore en un servidor nuevo o ejecute awg-easy-3 restore en un panel independiente.' ;;
+        zh-cn) printf '%s' '请在新服务器上使用 --restore，或在独立面板上运行 awg-easy-3 restore。' ;;
+        *) printf '%s' 'Use --restore on a new server, or run awg-easy-3 restore on a standalone panel.' ;;
+      esac ;;
+    'An AWG-Easy 3 Cell is already installed on this server.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'На этом сервере уже установлена Ячейка AWG-Easy 3.' ;;
+        fa) printf '%s' 'یک سلول AWG-Easy 3 از قبل روی این سرور نصب شده است.' ;;
+        es) printf '%s' 'Ya hay una Celda AWG-Easy 3 instalada en este servidor.' ;;
+        zh-cn) printf '%s' '此服务器上已安装 AWG-Easy 3 单元。' ;;
+        *) printf '%s' 'An AWG-Easy 3 Cell is already installed on this server.' ;;
+      esac ;;
+    'Restore failed. Use awg-easy-3 restore to continue on this server.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Восстановление не завершено. Для продолжения используйте awg-easy-3 restore на этом сервере.' ;;
+        fa) printf '%s' 'بازیابی کامل نشد. برای ادامه روی این سرور از awg-easy-3 restore استفاده کنید.' ;;
+        es) printf '%s' 'La restauración no terminó. Use awg-easy-3 restore para continuar en este servidor.' ;;
+        zh-cn) printf '%s' '恢复未完成。请在此服务器上使用 awg-easy-3 restore 继续。' ;;
+        *) printf '%s' 'Restore failed. Use awg-easy-3 restore to continue on this server.' ;;
+      esac ;;
+    'Main Node startup failed. Use sudo awg-easy-3 enable-main-node to retry.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Основной узел не запустился. Для повторной попытки выполните sudo awg-easy-3 enable-main-node.' ;;
+        fa) printf '%s' 'گره اصلی راه‌اندازی نشد. برای تلاش دوباره sudo awg-easy-3 enable-main-node را اجرا کنید.' ;;
+        es) printf '%s' 'El Nodo principal no se inició. Ejecute sudo awg-easy-3 enable-main-node para reintentarlo.' ;;
+        zh-cn) printf '%s' '主节点启动失败。请执行 sudo awg-easy-3 enable-main-node 重试。' ;;
+        *) printf '%s' 'Main Node startup failed. Use sudo awg-easy-3 enable-main-node to retry.' ;;
+      esac ;;
+    'Without --port or AWG_PORT, UDP port 443 is tried before a random free UDP port from 20000 to 60000.\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Без --port или AWG_PORT сначала проверяется UDP-порт 443. Если он занят, выбирается случайный свободный UDP-порт от 20000 до 60000.\n' ;;
+        fa) printf '%s' 'بدون --port یا AWG_PORT ابتدا پورت UDP شمارهٔ 443 بررسی می‌شود. در صورت اشغال بودن، یک پورت آزاد UDP تصادفی از 20000 تا 60000 انتخاب می‌شود.\n' ;;
+        es) printf '%s' 'Sin --port ni AWG_PORT, se comprueba primero el puerto UDP 443. Si está ocupado, se elige un puerto UDP libre al azar entre 20000 y 60000.\n' ;;
+        zh-cn) printf '%s' '未设置 --port 或 AWG_PORT 时，将先检查 UDP 端口 443。如已占用，则在 20000 至 60000 中随机选择空闲 UDP 端口。\n' ;;
+        *) printf '%s' 'Without --port or AWG_PORT, UDP port 443 is tried before a random free UDP port from 20000 to 60000.\n' ;;
       esac ;;
     'Without --host, interactive installation offers the detected public IPv4 or a custom IP/domain.\n')
       case "${AWG_LANG_VALUE:-en}" in
@@ -555,13 +651,29 @@ awg_installer_format() {
         zh-cn) printf '%s' '安装 nftables 后仍无法使用 nft 命令' ;;
         *) printf '%s' 'nftables installation did not provide the nft command' ;;
       esac ;;
-    'Main Node state exists; removal is disabled until Cell-safe removal and backup are implemented')
+    'Cannot verify the Main Node installation record.')
       case "${AWG_LANG_VALUE:-en}" in
-        ru) printf '%s' 'Обнаружены данные Основного узла; удаление отключено до реализации безопасного удаления с Ячейками и backup' ;;
-        fa) printf '%s' 'داده‌های گره اصلی موجود است؛ حذف تا پیاده‌سازی حذف امن سلول‌ها و پشتیبان‌گیری غیرفعال است' ;;
-        es) printf '%s' 'Hay datos del nodo principal; la eliminación está deshabilitada hasta implementar la eliminación segura con celdas y las copias de seguridad' ;;
-        zh-cn) printf '%s' '检测到主节点数据；在实现单元安全删除与备份前，禁止删除' ;;
-        *) printf '%s' 'Main Node state exists; removal is disabled until Cell-safe removal and backup are implemented' ;;
+        ru) printf '%s' 'Не удалось проверить данные установки Основного узла.' ;;
+        fa) printf '%s' 'تأیید پروندهٔ نصب گره اصلی ممکن نشد.' ;;
+        es) printf '%s' 'No se pudo verificar el registro de instalación del Nodo principal.' ;;
+        zh-cn) printf '%s' '无法验证主节点安装记录。' ;;
+        *) printf '%s' 'Cannot verify the Main Node installation record.' ;;
+      esac ;;
+    'Cannot remove Main Node network policies safely. Installation records were kept.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось безопасно удалить сетевые правила Основного узла. Данные установки сохранены.' ;;
+        fa) printf '%s' 'حذف امن سیاست‌های شبکهٔ گره اصلی ممکن نشد. پرونده‌های نصب حفظ شدند.' ;;
+        es) printf '%s' 'No se pudieron eliminar de forma segura las políticas de red del Nodo principal. Se conservaron los registros de instalación.' ;;
+        zh-cn) printf '%s' '无法安全删除主节点的网络规则，已保留安装记录。' ;;
+        *) printf '%s' 'Cannot remove Main Node network policies safely. Installation records were kept.' ;;
+      esac ;;
+    'Remove connected Cells and let pending invitations expire before removing the Main Node.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Перед удалением Основного узла удалите подключённые Ячейки и дождитесь окончания срока действия приглашений.' ;;
+        fa) printf '%s' 'پیش از حذف گره اصلی، سلول‌های متصل را حذف کنید و منتظر پایان اعتبار دعوت‌نامه‌ها بمانید.' ;;
+        es) printf '%s' 'Antes de eliminar el Nodo principal, elimine las Celdas conectadas y espere a que caduquen las invitaciones pendientes.' ;;
+        zh-cn) printf '%s' '删除主节点前，请先移除已连接的单元并等待未使用的邀请码过期。' ;;
+        *) printf '%s' 'Remove connected Cells and let pending invitations expire before removing the Main Node.' ;;
       esac ;;
     'removal cancelled; the existing installation was left unchanged')
       case "${AWG_LANG_VALUE:-en}" in

@@ -13,7 +13,7 @@ Un panel Docker sencillo para **AmneziaWG 3.x**. Es un fork independiente y no c
 - Cree y exporte perfiles VPN desde el navegador; el panel solo es accesible dentro de la VPN.
 - Forme una red privada con clientes Home o permita solo Internet a los clientes Guest.
 - Controle IPv4/IPv6 por cliente, consulte diagnósticos e instale o actualice mediante comandos sencillos.
-- Las Celdas ofrecen puntos adicionales de entrada a la VPN y salida a Internet. Un Nodo principal permite administrar los perfiles y las rutas desde un solo panel.
+- Las [Celdas](#nodes-and-cells) ofrecen puntos adicionales de entrada a la VPN y salida a Internet. Un Nodo principal permite administrar los perfiles y las rutas desde un solo panel.
 
 ## Instalación y primer acceso
 
@@ -37,9 +37,11 @@ Para importar enlaces `vpn://` puede usar **[AmneziaVPN 5.0.0.5 o posterior](htt
 
 Autorice el puerto UDP elegido en el firewall del proveedor, conéctese con el perfil Home y abra `http://10.8.0.1:51821` o la dirección interna que muestra el instalador.
 
-### Si instala una Celda
+### Si instala una [Celda](#nodes-and-cells)
 
-En el servidor del panel, habilite el Nodo principal con `sudo awg-easy-3 enable-main-node` y pulse **Añadir celda** para obtener una invitación de un solo uso. En otra VPS Linux con Docker Compose v2, iproute2 y nftables, descargue la misma versión de la imagen que usa el Nodo principal y ejecute `sudo env AWG_IMAGE=REFERENCIA_DE_LA_IMAGEN ./install-cell.sh` desde el directorio del proyecto. Pegue la invitación cuando se la solicite. Los perfiles de la Celda se administran desde el panel del Nodo principal. Autorice en el firewall del proveedor los puertos que indique el instalador de la Celda.
+En el panel del Nodo principal, pulse **Añadir [celda](#nodes-and-cells)** y copie el código de un solo uso. La instalación normal habilita automáticamente el Nodo principal.
+
+En otra VPS Linux, ejecute `sudo ./install.sh --slave CODIGO_DE_INVITACION` desde el directorio del proyecto. El instalador descarga la imagen. También puede ejecutar `sudo ./install.sh --slave` para introducir el código sin que se muestre en pantalla. Autorice en el firewall del proveedor los puertos que indique el instalador.
 
 ### Añadir el panel como aplicación
 
@@ -57,9 +59,9 @@ Actualice con `sudo awg-easy-3 update`, no con `reinstall`: se conservan cliente
 
 No es necesario volver a importar los perfiles. La sustitución del contenedor puede interrumpir brevemente la conexión VPN.
 
-Al volver a ejecutarlo de forma interactiva, el instalador detecta la instalación existente y permite conservarla, desinstalarla o reinstalarla desde cero. Las dos últimas opciones requieren confirmación y eliminan permanentemente todos los clientes, claves, contraseñas y ajustes de AWG-Easy 3. Para automatización existen `--uninstall` y `--reinstall`. Solo se eliminan el servicio Compose del proyecto, sus datos y su archivo sysctl; Docker, contenedores, imágenes, redes y reglas ajenas, así como los valores actuales de forwarding, no se modifican.
+Al volver a ejecutarlo de forma interactiva, el instalador detecta la instalación existente y permite conservarla, desinstalarla o reinstalarla desde cero. Las dos últimas opciones requieren confirmación y eliminan permanentemente todos los clientes, claves, contraseñas y ajustes de AWG-Easy 3. Para automatización existen `--uninstall` y `--reinstall`. Solo se eliminan los servicios Compose del proyecto, sus datos y sus archivos sysctl; Docker, contenedores, imágenes, redes y reglas ajenas, así como los valores actuales de forwarding, no se modifican. Antes de eliminar o reinstalar el Nodo principal, elimine las [Celdas](#nodes-and-cells) conectadas y espere a que caduquen las invitaciones pendientes.
 
-En systemd y OpenRC, el instalador activa una comprobación de versiones estables cinco minutos después del inicio y luego cada 24 horas. systemd usa un temporizador y OpenRC un proceso de servicio en espera; no se instala cron ni otro contenedor. Ignora versiones preliminares y no cambia nada si la versión es actual o el panel se detuvo deliberadamente. Descarga y valida la imagen antes de sustituirla, conserva clientes, claves, contraseña, puertos y ajustes, y restaura la versión anterior si falla el healthcheck. Un fallo de red deja intacta la instalación. Otros sistemas init conservan la actualización manual. En esta rama de desarrollo, la actualización coordinada del nodo principal y las celdas sigue bloqueada hasta completarse.
+En systemd y OpenRC, el instalador activa una comprobación de versiones estables cinco minutos después del inicio y luego cada 24 horas. systemd usa un temporizador y OpenRC un proceso de servicio en espera; no se instala cron ni otro contenedor. Ignora versiones preliminares y no cambia nada si la versión es actual o el panel se detuvo deliberadamente. Descarga y valida la imagen antes de sustituirla, conserva clientes, claves, contraseña, puertos y ajustes, y restaura la versión anterior si falla el healthcheck. Un fallo de red deja intacta la instalación. Otros sistemas init conservan la actualización manual.
 
 ```bash
 sudo awg-easy-3 help
@@ -69,9 +71,9 @@ sudo awg-easy-3 reset-password
 sudo awg-easy-3 export-client "Home admin"
 ```
 
-También están disponibles `start`, `stop`, `restart`, `settings`, `logs`, `diagnose`, `uninstall` y `reinstall` desde cualquier directorio. Gestione la comprobación al arrancar con `sudo awg-easy-3 auto-update status|enable|disable|run`; para desactivar la función predeterminada use `sudo awg-easy-3 auto-update disable`.
+También están disponibles `start`, `stop`, `restart`, `settings`, `logs`, `diagnose`, `uninstall` y `reinstall` desde cualquier directorio. Gestione la comprobación al arrancar con `sudo awg-easy-3 auto-update status|enable|disable|run`; para desactivar la función predeterminada use `sudo awg-easy-3 auto-update disable`. Las [Celdas](#nodes-and-cells) siguen actualizándose automáticamente a la versión del Nodo principal, incluso después de una actualización manual. Una Celda sin conexión se actualiza al volver a conectarse.
 
-En **Copia de la configuración** puede descargar un archivo cifrado y un archivo de clave de recuperación independiente. Para migrar a otro servidor, instale allí el panel y ejecute `sudo awg-easy-3 restore /ruta/configuracion.awgbackup /ruta/clave.txt`. Se recuperan los perfiles, los ajustes y el control de las Celdas. Para volver a conectar las Celdas, use la copia más reciente que hayan confirmado. Consulte la [guía de restauración (en ruso)](docs/INSTALLATION_RESTORE_20261106.ru.md).
+En **Copia de la configuración** puede descargar un archivo cifrado y un archivo de clave de recuperación independiente. Para migrar a otro servidor, ejecute `sudo ./install.sh --restore /ruta/configuracion.awgbackup /ruta/clave.txt` con las rutas absolutas de ambos archivos. Se recuperan los perfiles, los ajustes y el control de las [Celdas](#nodes-and-cells). Para volver a conectar las [Celdas](#nodes-and-cells), use la copia más reciente que hayan confirmado. Consulte la [guía de restauración (en ruso)](docs/INSTALLATION_RESTORE_20261106.ru.md).
 
 ## Funciones técnicas
 
@@ -96,11 +98,13 @@ Abra **Ajustes de acceso** para permitir IPv4 e IPv6 por separado. Desactivar am
 
 Los ajustes de acceso de cada cliente permiten desactivar el filtro, bloquear países seleccionados o permitir solo esos países. Introduzca nombres en el idioma del panel o códigos de dos letras, separados por comas, y guarde. No hace falta volver a importar el perfil VPN.
 
-Se filtran rangos IP, no dominios: nftables comprueba IPv4 e IPv6 en ambas direcciones VPN ↔ internet, incluidas las conexiones establecidas. El acceso Home al panel y a otros clientes Home no cambia. Las aplicaciones excluidas de la VPN quedan fuera del filtro; no hay cambio automático a conexión directa. Si el tráfico necesita otra ruta, manténgalo dentro de la VPN y use la configuración de salida por países para enviarlo a través de una Celda. El país de una IP no garantiza la nacionalidad del servicio, la precisión ni evitar la detección de VPN. Las consultas a un DNS externo también pueden bloquearse.
+Se filtran rangos IP, no dominios: nftables comprueba IPv4 e IPv6 en ambas direcciones VPN ↔ internet, incluidas las conexiones establecidas. El acceso Home al panel y a otros clientes Home no cambia. Las aplicaciones excluidas de la VPN quedan fuera del filtro; no hay cambio automático a conexión directa. Si el tráfico necesita otra ruta, manténgalo dentro de la VPN y use la configuración de salida por países para enviarlo a través de una [Celda](#nodes-and-cells). El país de una IP no garantiza la nacionalidad del servicio, la precisión ni evitar la detección de VPN. Las consultas a un DNS externo también pueden bloquearse.
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) se descarga y actualiza automáticamente. Si falla la actualización, se conserva la base anterior; sin una base utilizable, un filtro activo deniega el acceso a internet. El panel muestra su estado. Véase el [informe técnico y de pruebas](docs/GEOIP_DATABASE.md).
 
 **Volver a una versión anterior:** activar GeoIP por primera vez cambia los datos al formato v2, aunque después se desactive. La versión 0.1.5 no puede leerlo. Conserve una copia protegida de los datos antes de activarlo; después no basta con restaurar la imagen anterior.
+
+<a name="nodes-and-cells"></a>
 
 ### ¿Cómo se comparan los Nodos y las Celdas con la Cascada de Amnezia?
 
