@@ -13,10 +13,11 @@
 - 在浏览器中创建和导出 VPN 配置；面板本身仅能在 VPN 内访问。
 - 通过 Home 客户端组成私有网络，或为 Guest 客户端仅提供互联网访问。
 - 按客户端控制 IPv4/IPv6、查看连接诊断，并通过简单命令安装或更新。
+- 单元可提供额外的 VPN 接入点和互联网出口，配置与路由统一由主节点面板管理。
 
 ## 安装与首次登录
 
-需要原生 `amd64` Linux VPS、`/dev/net/tun`、root 权限、受支持的软件包管理器以及一个可用的入站 UDP 端口。FreeBSD、OpenBSD、NetBSD、macOS 和 WSL 会在安装软件包之前被拒绝。安装程序可按需从系统仓库安装 Docker Engine、Docker Compose v2、iproute2 和 nftables。
+服务器需使用原生 Linux，具备 `amd64` 架构、`/dev/net/tun`、root 权限、受支持的软件包管理器和可用的入站 UDP 端口。安装程序使用 Linux 的 TUN、转发和 nftables。FreeBSD、OpenBSD、NetBSD、macOS 和 WSL 不受支持。安装程序可按需从发行版的软件包仓库安装 Docker Engine、Docker Compose v2、iproute2 和 nftables。下一版本计划提供单独的无 root Podman 安装选项。
 
 ```bash
 git clone https://github.com/alexsemenovru/awg-easy-3.git
@@ -28,13 +29,17 @@ sudo ./install.sh --lang zh-cn
 
 交互式安装可选择检测到的公网 IPv4（推荐）、其他 IPv4 或域名。无人值守安装请使用 `--host 公网IP或域名`；如果无法检测公网 IP，则必须明确指定此参数。
 
-导入 `vpn://` 链接可使用 **[AmneziaVPN 5.0.0.5 或更高版本](https://github.com/amnezia-vpn/amnezia-client/releases)**，Android 版也可从 [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn) 获取。也可以将下载的 `.conf` 文件导入 **AmneziaWG 3.1**。下方兼容性章节列出了经过测试的 Android 版本、IPv6 面板访问情况及其他客户端。
+如果 VPS 有两个公网 IPv4，可用 `--host` 指定写入客户端配置的接入地址，再用 `--egress-ipv4` 指定已分配给 VPS 外部接口的第二个 IPv4。客户端通过这台服务器访问互联网时使用第二个地址。
 
-安装程序会显示面板密码和首个 Home `vpn://` 链接。导入并连接后，打开 `http://10.8.0.1:51821`，或安装程序显示的内部地址。请在提供商防火墙中允许所选 UDP 端口。若未保存链接，可重新导出同一配置：
+Windows 和 Android 推荐使用 **AmneziaWG 3.1**。安装程序会显示面板密码、一条 SSH 端口转发命令和一个一次性链接。在电脑上运行该命令，再用浏览器打开链接。可以下载 `Home_Admin.conf` 并导入 Windows 或 Android 上的 AmneziaWG，也可以用手机上的 AmneziaWG 扫描二维码。需要新链接时，请运行 `sudo awg-easy-3 first-profile`。
 
-```bash
-sudo awg-easy-3 export-client "Home admin"
-```
+如需导入 `vpn://` 链接，可以使用 **[AmneziaVPN 5.0.0.5 或更高版本](https://github.com/amnezia-vpn/amnezia-client/releases)**。Android 版也可从 [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn) 下载。运行 `sudo awg-easy-3 export-client "Home admin"` 可获取首个配置的链接。
+
+在提供商的防火墙中放行选定的 UDP 端口，使用 Home 配置连接，然后打开 `http://10.8.0.1:51821` 或安装程序显示的内部地址。
+
+### 如果要安装单元
+
+在运行面板的服务器上执行 `sudo awg-easy-3 enable-main-node` 启用主节点，然后选择**添加单元**以生成一次性邀请。在另一台已安装 Docker Compose v2、iproute2 和 nftables 的 Linux VPS 上，拉取与主节点同版本的镜像，并在项目目录运行 `sudo env AWG_IMAGE=IMAGE_REFERENCE ./install-cell.sh`。按提示粘贴邀请码。单元的配置可在主节点面板中管理。请在提供商的防火墙中放行单元安装程序显示的端口。
 
 ### 将面板添加为应用
 
@@ -66,9 +71,11 @@ sudo awg-easy-3 export-client "Home admin"
 
 还可从任意目录使用 `start`、`stop`、`restart`、`settings`、`logs`、`diagnose`、`uninstall` 和 `reinstall`。使用 `sudo awg-easy-3 auto-update status|enable|disable|run` 管理启动后检查；若要关闭默认启用的功能，请运行 `sudo awg-easy-3 auto-update disable`。
 
+在**配置备份**中可以下载加密归档和单独的恢复密钥文件。迁移到新服务器时，先安装面板，再运行 `sudo awg-easy-3 restore /path/to/configuration.awgbackup /path/to/recovery-key.txt`。恢复会还原配置、设置和对单元的管理权限。重新连接单元时，请使用这些单元已确认收到的最新备份。详见[恢复指南（俄语）](docs/INSTALLATION_RESTORE_20261106.ru.md)。
+
 ## 技术功能
 
-- 通过 `vpn://` 链接导入 AWG 3.1 配置，也可下载 `.conf` 文件。
+- 为 AmneziaWG 提供 AWG 3.1 的 `.conf` 配置文件与二维码，为 AmneziaVPN 提供 `vpn://` 链接。
 - Home 客户端可访问面板及其他 Home 客户端；Guest 只能访问互联网。
 - 在“访问设置”中独立控制 IPv4/IPv6，无需重新导入配置。
 - 显示近期握手状态、采样间隔内的平均收发速率、握手和端点信息，不保存流量历史。
@@ -77,20 +84,19 @@ sudo awg-easy-3 export-client "Home admin"
 - 仅为 Home 提供 mDNS 和 UPnP/SSDP 服务发现。明确不支持 UPnP IGD、NAT-PMP、PCP 以及任何自动开放或映射端口的功能。应用能否发现服务取决于客户端是否在 VPN 接口上支持组播。
 - 面板仅可在 VPN 内通过 `http://10.8.0.1:51821` 及其可用的内部 IPv6 地址访问。可选验证器 TOTP 动态码，支持仅密码（默认）、密码加动态码或仅动态码；仅动态码本身并不是双因素认证。通过 SSH 执行 `reset-password` 会关闭动态码并结束全部会话。
 - 使用独立 nftables 表和范围严格的 `awg0` 规则，不清除其他服务的规则。
-- 不提供 2.x 迁移、备份恢复、用户角色或旧版 WireGuard 后端。
-- GeoIP 选择性路由推迟到具备合适的服务端设计之后。
+- 从 0.1.2 更新会保留现有客户端。不支持从 AWG-Easy 2.x 迁移或使用标准 WireGuard。
 
 ### 客户端访问设置
 
 展开**访问设置**可分别允许 IPv4 和 IPv6；两项均关闭即停用客户端，折叠后仍显示当前模式。Home/Guest 独立于这些权限。限制仅作用于 VPN 内的双向流量，包括已有连接；密钥、配置、地址、DNS 和路由保持不变。面板会保护当前管理连接及最后一个获准访问的 Home 客户端。内部 IPv4/IPv6 面板链接位于“VPN 流量权限”中。
 
-**仅 IPv6 模式可能无法解析域名：**即使配置包含 IPv6 DNS，AmneziaVPN 也可能只应用其 IPv4 DNS 字段。直接访问 IPv6 地址仍可能正常；开启 IPv4 会恢复对 IPv4 DNS 的访问。本项目不添加 DNS 例外、NAT64、WARP 或直连回退。面板不能控制客户端分流规则排除在 VPN 外的流量；基础测试时请关闭这些过滤规则。服务发现转发使用 IPv4，不包含禁止 IPv4 的客户端。
+**仅 IPv6 模式可能无法解析域名：**即使配置包含 IPv6 DNS，AmneziaVPN 也可能只应用其 IPv4 DNS 字段。直接访问 IPv6 地址仍可能正常；开启 IPv4 会恢复对 IPv4 DNS 的访问。仅 IPv6 环境推荐使用 AmneziaWG，它会使用 `.conf` 中指定的 IPv6 DNS。本项目不添加 DNS 例外、NAT64、WARP 或直连回退。面板不能控制客户端分流规则排除在 VPN 外的流量；基础测试时请关闭这些过滤规则。服务发现转发使用 IPv4，不包含禁止 IPv4 的客户端。
 
 ### GeoIP 过滤
 
 在每个客户端的访问设置中，可以关闭过滤、阻止所选国家或仅允许所选国家。输入面板语言的国家名称或两字母代码，以逗号分隔，然后保存。无需重新导入 VPN 配置。
 
-这是 IP 地址范围过滤，不是域名过滤：nftables 对 VPN ↔ 互联网两个方向的 IPv4 和 IPv6 流量进行检查，包括已建立的连接。Home 客户端访问面板及其他 Home 客户端不受影响。排除在 VPN 之外的应用不受此过滤控制，也不会自动切换为直连。IP 所属国家不代表服务所属国家，也不保证准确性或避免 VPN 检测。访问外部 DNS 解析器的请求也可能被阻止。
+这是 IP 地址范围过滤，不是域名过滤：nftables 对 VPN ↔ 互联网两个方向的 IPv4 和 IPv6 流量进行检查，包括已建立的连接。Home 客户端访问面板及其他 Home 客户端不受影响。排除在 VPN 之外的应用不受此过滤控制，也不会自动切换为直连。如果流量需要改用其他路径，请将其保留在 VPN 内，再通过按国家选择出口的设置将该流量发往指定单元。IP 所属国家不代表服务所属国家，也不保证准确性或避免 VPN 检测。访问外部 DNS 解析器的请求也可能被阻止。
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) 数据库自动下载和更新。更新失败时保留原数据库；没有可用数据库时，已启用的过滤器会拒绝互联网访问。面板显示数据库状态。参见[实现与测试报告](docs/GEOIP_DATABASE.md)。
 
@@ -106,7 +112,7 @@ Amnezia Cascade 为连接现有 VPN 服务器提供一个额外的地址，并�
 
 您可以在自选服务商的 Linux VPS 上部署主节点和单元。创建客户端配置时，可以分别选择**用户连接的服务器**和**流量访问互联网所用的出口服务器**。已经发放的配置也可以在面板中更改出口。
 
-如果部分流量需要使用其他出口，可以创建一条 GeoIP 规则。发往所选国家 IP 地址的流量会经过指定服务器，其余流量则使用该配置的默认出口。
+如果部分流量需要使用其他出口，每个配置可添加一条 GeoIP 规则，并将多个国家指定到同一个出口。其余流量使用该配置的默认出口。
 
 ### 连接诊断
 
@@ -128,9 +134,11 @@ Amnezia Cascade 为连接现有 VPN 服务器提供一个额外的地址，并�
 
 这些配置需要支持 AWG 3.x 的客户端；普通 WireGuard 和旧版 AWG 客户端不兼容。AWG-Easy 3 独立于各客户端项目。
 
-- **Android，已实测的替代客户端：**[AmneziaWG v3.1.20260814](https://github.com/amnezia-vpn/amneziawg-android/releases/tag/v3.1.20260814)。关于页面显示应用版本 **3.1.20260813**、内核版本 **3.1.20260814**。2026-09-09，用户在 Honor 50 上确认我们的 `.conf` 可导入、隧道可连接，面板可通过 IPv4 和 IPv6 打开。请导入文件，不是 `vpn://`；**2.0.1 不兼容**。下载文件采用简短 ASCII 名称，例如 `Honor_50.conf`，不会修改面板中的客户端名称或配置内容。完全由非 ASCII 字符组成的名称使用 `AWG-client.conf`。
-- **桌面端，待测候选：**[Throne 1.3.0-beta.2](https://github.com/throneproj/Throne/releases/tag/1.3.0-beta.2) 已实现 AWG 3.x 字段，包括 `RandomTrailers` 和 `DisableCookies`。可尝试导入 `.conf`。这是测试版；**尚未实测其与 AWG-Easy 3 的 IPv6 面板访问及 Home 网络兼容性**。
-- **高级选项：**[Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) 已实现 AWG 3.0/3.1。需要包含 `amnezia-wg-option.version: 3` 的正确 YAML 配置；并非所有图形客户端都内置此内核。这里尚未验证其导入、IPv6 面板及 Home 网络。
+- **Windows：**[AmneziaWG 3.1.0 或更高版本](https://github.com/amnezia-vpn/amneziawg-windows-client/releases)。已用面板配置验证 `.conf` 导入与 IPv4、IPv6 连接。
+- **Android：**[AmneziaWG v3.1.20260814 或更高版本](https://github.com/amnezia-vpn/amneziawg-android/releases)。已在 Honor 50 上验证 `.conf` 导入、连接以及通过 IPv4 和 IPv6 访问面板。
+- **高级选项：**[Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) 已实现 AWG 3.0/3.1。需要包含 `amnezia-wg-option.version: 3` 的正确 YAML 配置；并非所有图形客户端都内置此内核。
+
+下载的 `.conf` 文件名会转写为 ASCII 字符。例如，名为 «Миша» 的配置会下载为 `Misha.conf`。
 
 **Android 上的 AmneziaVPN 5.0.2.1：**Honor 50 对比测试中，IPv6 面板连接超时，但同一配置在独立 AmneziaWG 应用中正常。[Android 路由处理代码](https://github.com/amnezia-vpn/amnezia-client/blob/5.0.2.1/client/android/protocolApi/src/main/kotlin/ProtocolConfig.kt) 将 `::/0` 替换为 `2000::/3`，即使在“所有网站”模式下也不包含面板的内部 ULA 地址。请使用 IPv4 面板或已实测的 Android 替代客户端。此结论不泛指所有版本或平台。互联网、DNS、Home 客户端服务和服务发现仍需分别测试。
 
@@ -140,7 +148,7 @@ AWG 3.1、Docker 部署、AmneziaVPN Android 导入、IPv4/IPv6、Home/Guest 隔
 
 ## 设计理念
 
-**抵制威权主义的虚伪**（俄语原名 «Защита от чертей»）是作者为 LGBTQ+/Pride 主题取的名字，刻意带有挑衅、讽刺和不恭的意味。它批评的是这样一种虚伪：公开支持威权政权及其互联网审查，私下却寻找工具绕过同样的限制。
+**抵制威权主义的虚伪**（俄语原名 «Защита от чертей»）是作者为 LGBTQ+/Pride 主题取的名字，刻意带有挑衅和讽刺的意味。它批评的是这样一种虚伪：公开支持威权政权及其互联网审查，私下却寻找工具绕过同样的限制。
 
 Pride 彩虹色与 LGBTQ+ 视觉符号表达开发者的价值观和项目的文化身份。彩虹不会撤下：威权主义的拥护者和反 LGBTQ+ 的偏执者，可以自行决定是否愿意使用这样的面板。这种不适感和自愿选择正是设计意图，绝非单纯装饰。
 

@@ -13,10 +13,11 @@ Un panel Docker sencillo para **AmneziaWG 3.x**. Es un fork independiente y no c
 - Cree y exporte perfiles VPN desde el navegador; el panel solo es accesible dentro de la VPN.
 - Forme una red privada con clientes Home o permita solo Internet a los clientes Guest.
 - Controle IPv4/IPv6 por cliente, consulte diagnósticos e instale o actualice mediante comandos sencillos.
+- Las Celdas ofrecen puntos adicionales de entrada a la VPN y salida a Internet. Un Nodo principal permite administrar los perfiles y las rutas desde un solo panel.
 
 ## Instalación y primer acceso
 
-Se requiere un VPS Linux nativo `amd64`, `/dev/net/tun`, acceso root, un gestor de paquetes compatible y un puerto UDP entrante disponible. FreeBSD, OpenBSD, NetBSD, macOS y WSL se rechazan antes de instalar paquetes. El instalador puede instalar Docker Engine, Docker Compose v2, iproute2 y nftables desde los repositorios del sistema.
+El servidor necesita Linux nativo en una VPS `amd64`, `/dev/net/tun`, acceso root, un gestor de paquetes compatible y un puerto UDP entrante disponible. El instalador usa TUN, reenvío de paquetes y nftables de Linux. FreeBSD, OpenBSD, NetBSD, macOS y WSL no se admiten. Si hace falta, el instalador incorpora Docker Engine, Docker Compose v2, iproute2 y nftables desde los repositorios de la distribución. Para la próxima versión está prevista una opción de instalación con Podman sin root.
 
 ```bash
 git clone https://github.com/alexsemenovru/awg-easy-3.git
@@ -28,13 +29,17 @@ sudo ./install.sh --lang es
 
 En una instalación interactiva puede elegir la IPv4 pública detectada (recomendada), otra IPv4 o un dominio. Para instalaciones desatendidas, use `--host IP_PUBLICA_O_DOMINIO`; es obligatorio si no se detecta una IP pública.
 
-Para importar `vpn://`, use **[AmneziaVPN 5.0.0.5 o posterior](https://github.com/amnezia-vpn/amnezia-client/releases)**, también disponible para Android en [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn). Como alternativa, importe el archivo `.conf` descargado en **AmneziaWG 3.1**. La sección de compatibilidad detalla la versión Android probada, el acceso al panel por IPv6 y otros clientes.
+Si la VPS tiene dos IPv4 públicas, `--host` puede indicar la dirección de entrada que reciben los perfiles y `--egress-ipv4` la segunda IPv4, asignada a la interfaz externa de la VPS. Los clientes usan esa segunda dirección para salir a Internet a través de este servidor.
 
-El instalador muestra la contraseña del panel y el primer enlace Home `vpn://`. Impórtelo, conecte y abra `http://10.8.0.1:51821` (o la dirección interna indicada por el instalador). Autorice el puerto UDP elegido en el firewall del proveedor. Si perdió el enlace, exporte de nuevo el mismo perfil:
+Recomendamos **AmneziaWG 3.1** para Windows y Android. El instalador muestra la contraseña del panel, un comando de reenvío de puertos por SSH y un enlace de un solo uso. Ejecute el comando en su equipo y abra el enlace en el navegador. Puede descargar `Home_Admin.conf` para importarlo en AmneziaWG en Windows o Android, o escanear el código QR desde AmneziaWG en el teléfono. Para generar otro enlace, ejecute `sudo awg-easy-3 first-profile`.
 
-```bash
-sudo awg-easy-3 export-client "Home admin"
-```
+Para importar enlaces `vpn://` puede usar **[AmneziaVPN 5.0.0.5 o posterior](https://github.com/amnezia-vpn/amnezia-client/releases)**. La aplicación para Android también está en [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn). Para obtener el enlace del primer perfil, ejecute `sudo awg-easy-3 export-client "Home admin"`.
+
+Autorice el puerto UDP elegido en el firewall del proveedor, conéctese con el perfil Home y abra `http://10.8.0.1:51821` o la dirección interna que muestra el instalador.
+
+### Si instala una Celda
+
+En el servidor del panel, habilite el Nodo principal con `sudo awg-easy-3 enable-main-node` y pulse **Añadir celda** para obtener una invitación de un solo uso. En otra VPS Linux con Docker Compose v2, iproute2 y nftables, descargue la misma versión de la imagen que usa el Nodo principal y ejecute `sudo env AWG_IMAGE=REFERENCIA_DE_LA_IMAGEN ./install-cell.sh` desde el directorio del proyecto. Pegue la invitación cuando se la solicite. Los perfiles de la Celda se administran desde el panel del Nodo principal. Autorice en el firewall del proveedor los puertos que indique el instalador de la Celda.
 
 ### Añadir el panel como aplicación
 
@@ -66,9 +71,11 @@ sudo awg-easy-3 export-client "Home admin"
 
 También están disponibles `start`, `stop`, `restart`, `settings`, `logs`, `diagnose`, `uninstall` y `reinstall` desde cualquier directorio. Gestione la comprobación al arrancar con `sudo awg-easy-3 auto-update status|enable|disable|run`; para desactivar la función predeterminada use `sudo awg-easy-3 auto-update disable`.
 
+En **Copia de la configuración** puede descargar un archivo cifrado y un archivo de clave de recuperación independiente. Para migrar a otro servidor, instale allí el panel y ejecute `sudo awg-easy-3 restore /ruta/configuracion.awgbackup /ruta/clave.txt`. Se recuperan los perfiles, los ajustes y el control de las Celdas. Para volver a conectar las Celdas, use la copia más reciente que hayan confirmado. Consulte la [guía de restauración (en ruso)](docs/INSTALLATION_RESTORE_20261106.ru.md).
+
 ## Funciones técnicas
 
-- Perfiles AWG 3.1 importados mediante enlaces `vpn://` y descarga opcional `.conf`.
+- Perfiles AWG 3.1 como archivos `.conf` y códigos QR para AmneziaWG, con enlaces `vpn://` para AmneziaVPN.
 - Modo Home con acceso al panel y a otros clientes Home; modo Guest con acceso únicamente a Internet.
 - Permisos IPv4/IPv6 independientes en Ajustes de acceso, sin volver a importar el perfil.
 - Estado de handshake reciente, velocidades medias por intervalo, handshake y endpoint, sin historial de tráfico.
@@ -77,20 +84,19 @@ También están disponibles `start`, `stop`, `restart`, `settings`, `logs`, `dia
 - Descubrimiento mDNS y UPnP/SSDP solo para Home. UPnP IGD, NAT-PMP, PCP y cualquier apertura automática de puertos no se admiten de forma intencionada. La visibilidad depende de que la aplicación cliente admita multicast en la interfaz VPN.
 - Panel disponible solo dentro de la VPN en `http://10.8.0.1:51821` y en su dirección IPv6 interna cuando esté disponible. Opcionalmente admite códigos TOTP de una aplicación: solo contraseña (predeterminado), contraseña y código, o solo código. Este último no constituye por sí solo una autenticación de dos factores. `reset-password` por SSH desactiva los códigos y cierra todas las sesiones.
 - Tabla nftables dedicada y reglas `awg0` limitadas; no se limpia la configuración ajena.
-- Sin migración desde 2.x, copias de seguridad, roles ni backend WireGuard heredado.
-- El enrutamiento selectivo GeoIP queda aplazado hasta contar con un diseño del lado del servidor.
+- Las actualizaciones desde 0.1.2 conservan los clientes. No se admiten la migración desde AWG-Easy 2.x ni el uso de WireGuard estándar.
 
 ### Ajustes de acceso del cliente
 
 Abra **Ajustes de acceso** para permitir IPv4 e IPv6 por separado. Desactivar ambos desactiva al cliente; el modo sigue visible con la sección cerrada. Home/Guest es independiente. Los permisos se aplican en ambos sentidos dentro de la VPN, incluidas conexiones existentes, sin cambiar claves, perfiles, direcciones, DNS ni rutas. Se protegen la conexión actual al panel y el último cliente Home permitido; los enlaces internos IPv4/IPv6 están en Permisos de tráfico VPN.
 
-**IPv6-only puede dejar de resolver nombres:** AmneziaVPN puede usar solo sus campos DNS IPv4 aunque el perfil incluya DNS IPv6. El acceso directo a una dirección IPv6 puede seguir funcionando; activar IPv4 restablece el acceso a DNS IPv4. No hay excepciones DNS, NAT64, WARP ni desvío a una conexión directa. El panel no controla tráfico excluido por el enrutamiento selectivo del cliente; desactive esos filtros para las pruebas básicas. El relay de descubrimiento usa IPv4 y excluye clientes con IPv4 bloqueado.
+**IPv6-only puede dejar de resolver nombres:** AmneziaVPN puede usar solo sus campos DNS IPv4 aunque el perfil incluya DNS IPv6. El acceso directo a una dirección IPv6 puede seguir funcionando; activar IPv4 restablece el acceso a DNS IPv4. Para usar solo IPv6 recomendamos AmneziaWG, que usa los DNS IPv6 definidos en el archivo `.conf`. No hay excepciones DNS, NAT64, WARP ni desvío a una conexión directa. El panel no controla tráfico excluido por el enrutamiento selectivo del cliente; desactive esos filtros para las pruebas básicas. El relay de descubrimiento usa IPv4 y excluye clientes con IPv4 bloqueado.
 
 ### Filtrado GeoIP
 
 Los ajustes de acceso de cada cliente permiten desactivar el filtro, bloquear países seleccionados o permitir solo esos países. Introduzca nombres en el idioma del panel o códigos de dos letras, separados por comas, y guarde. No hace falta volver a importar el perfil VPN.
 
-Se filtran rangos IP, no dominios: nftables comprueba IPv4 e IPv6 en ambas direcciones VPN ↔ internet, incluidas las conexiones establecidas. El acceso Home al panel y a otros clientes Home no cambia. Las aplicaciones excluidas de la VPN quedan fuera del filtro; no hay cambio automático a conexión directa. El país de una IP no garantiza la nacionalidad del servicio, la precisión ni evitar la detección de VPN. Las consultas a un DNS externo también pueden bloquearse.
+Se filtran rangos IP, no dominios: nftables comprueba IPv4 e IPv6 en ambas direcciones VPN ↔ internet, incluidas las conexiones establecidas. El acceso Home al panel y a otros clientes Home no cambia. Las aplicaciones excluidas de la VPN quedan fuera del filtro; no hay cambio automático a conexión directa. Si el tráfico necesita otra ruta, manténgalo dentro de la VPN y use la configuración de salida por países para enviarlo a través de una Celda. El país de una IP no garantiza la nacionalidad del servicio, la precisión ni evitar la detección de VPN. Las consultas a un DNS externo también pueden bloquearse.
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) se descarga y actualiza automáticamente. Si falla la actualización, se conserva la base anterior; sin una base utilizable, un filtro activo deniega el acceso a internet. El panel muestra su estado. Véase el [informe técnico y de pruebas](docs/GEOIP_DATABASE.md).
 
@@ -106,7 +112,7 @@ En AWG‑Easy 3, una Celda puede aceptar conexiones VPN y servir como salida a I
 
 Puedes desplegar el Nodo principal y las Celdas en VPS con Linux de los proveedores que elijas. Al crear un perfil, puedes elegir por separado **a qué servidor se conecta el usuario** y **por qué servidor sale a Internet**. Desde el panel puedes cambiar la salida de un perfil que ya hayas entregado.
 
-Si una parte del tráfico necesita otra salida, puedes crear una regla GeoIP. El tráfico dirigido a las direcciones IP de los países seleccionados pasa por el servidor indicado, y el resto usa la salida predeterminada del perfil.
+Si una parte del tráfico necesita otra salida, se puede crear una regla GeoIP por perfil. La regla puede abarcar varios países con una misma salida. El resto del tráfico usa la salida predeterminada del perfil.
 
 ### Diagnóstico de conexión
 
@@ -130,9 +136,11 @@ el contenedor.
 
 Estos perfiles requieren un cliente AWG 3.x; WireGuard convencional y clientes AWG antiguos no son compatibles. AWG-Easy 3 es independiente de los proyectos cliente.
 
-- **Android, alternativa verificada:** [AmneziaWG v3.1.20260814](https://github.com/amnezia-vpn/amneziawg-android/releases/tag/v3.1.20260814). La pantalla de información muestra aplicación **3.1.20260813** y motor **3.1.20260814**. El 09-09-2026 el usuario confirmó en Honor 50 la importación de nuestro `.conf`, la conexión y el acceso al panel por IPv4 e IPv6. Importe el archivo, no `vpn://`; **2.0.1 no es compatible**. La descarga usa un nombre ASCII corto, como `Honor_50.conf`, sin cambiar el nombre visible del cliente ni el contenido. Los nombres compuestos solo por caracteres no ASCII usan `AWG-client.conf`.
-- **Escritorio, candidato a evaluación:** [Throne 1.3.0-beta.2](https://github.com/throneproj/Throne/releases/tag/1.3.0-beta.2) implementa los campos AWG 3.x, incluidos `RandomTrailers` y `DisableCookies`. Pruebe la importación `.conf`. Es una beta; **el panel IPv6 y la red Home con AWG-Easy 3 aún no se han probado en condiciones reales**.
-- **Opción avanzada:** [Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) implementa AWG 3.0/3.1. Requiere un YAML adecuado con `amnezia-wg-option.version: 3`; no todas las interfaces gráficas incluyen ese motor. Aquí no se han verificado la importación, el panel IPv6 ni la red Home.
+- **Windows:** [AmneziaWG 3.1.0 o posterior](https://github.com/amnezia-vpn/amneziawg-windows-client/releases). Se verificaron la importación de `.conf` y la conexión por IPv4 e IPv6 con un perfil del panel.
+- **Android:** [AmneziaWG v3.1.20260814 o posterior](https://github.com/amnezia-vpn/amneziawg-android/releases). Se verificaron la importación de `.conf`, la conexión y el acceso al panel por IPv4 e IPv6 en un Honor 50.
+- **Opción avanzada:** [Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) implementa AWG 3.0/3.1. Requiere un YAML adecuado con `amnezia-wg-option.version: 3`; no todas las interfaces gráficas incluyen ese motor.
+
+Los nombres de archivo `.conf` se transliteran a ASCII. Por ejemplo, el perfil «Миша» se descarga como `Misha.conf`.
 
 **AmneziaVPN 5.0.2.1 en Android:** la prueba comparativa en Honor 50 mostró un tiempo de espera al abrir el panel IPv6, mientras que el mismo perfil funcionó con AmneziaWG. Su [procesamiento de rutas Android](https://github.com/amnezia-vpn/amnezia-client/blob/5.0.2.1/client/android/protocolApi/src/main/kotlin/ProtocolConfig.kt) sustituye `::/0` por `2000::/3`, excluyendo la dirección ULA interna incluso en modo Todos los sitios. Use el panel IPv4 o la alternativa Android verificada. No se generaliza a todas las versiones/plataformas. Internet, DNS, servicios Home y descubrimiento requieren pruebas independientes.
 
@@ -142,7 +150,7 @@ AWG 3.1, Docker, la importación en AmneziaVPN para Android, IPv4/IPv6, el aisla
 
 ## Filosofía de diseño
 
-**Protección contra la hipocresía autoritaria** — «Защита от чертей» en el original ruso — es el nombre deliberadamente provocador, satírico e irreverente del tema LGBTQ+/Pride. Critica la hipocresía de apoyar públicamente a un régimen autoritario y su censura de Internet mientras se buscan en privado herramientas para saltarse esas mismas restricciones.
+**Protección contra la hipocresía autoritaria** — «Защита от чертей» en el original ruso — es el nombre deliberadamente provocador y satírico del tema LGBTQ+/Pride. Critica la hipocresía de apoyar públicamente a un régimen autoritario y su censura de Internet mientras se buscan en privado herramientas para saltarse esas mismas restricciones.
 
 Los colores Pride y las referencias LGBTQ+ expresan los valores del desarrollador y la identidad cultural del proyecto. El arcoíris se queda: quienes respaldan el autoritarismo o rechazan a las personas LGBTQ+ deciden por sí mismos si quieren utilizar el panel. Esa incomodidad y esa autoselección voluntaria son intencionadas; el diseño va más allá de la decoración.
 

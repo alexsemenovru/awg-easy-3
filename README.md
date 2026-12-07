@@ -13,10 +13,11 @@ An intentionally small Docker web panel for **AmneziaWG 3.x**. This is an indepe
 - Create and export VPN profiles in a browser; manage a panel accessible only inside the VPN.
 - Build a private network with Home clients, or give Guest clients Internet-only access.
 - Control IPv4/IPv6 per client, inspect live diagnostics, and install or update with a command.
+- Use Cells as extra VPN entry points or Internet exits and manage profiles and routes from one Main Node.
 
 ## Installation and first login
 
-Requirements: an amd64 Linux VPS, `/dev/net/tun`, root access, a supported package manager, and an available inbound UDP port. FreeBSD, OpenBSD, NetBSD, macOS and WSL are rejected before package installation because this release requires native Linux TUN, forwarding and nftables. When needed, the installer provisions Docker Engine, Docker Compose v2, iproute2 and nftables from the distribution repositories.
+The server needs native Linux on an `amd64` VPS, `/dev/net/tun`, root access, a supported package manager and an available inbound UDP port. The installer uses Linux TUN, forwarding and nftables. FreeBSD, OpenBSD, NetBSD, macOS and WSL are unsupported. When needed, the installer provisions Docker Engine, Docker Compose v2, iproute2 and nftables from the distribution repositories. A separate rootless Podman installation option is planned for the next release.
 
 ```bash
 git clone https://github.com/alexsemenovru/awg-easy-3.git
@@ -28,13 +29,17 @@ sudo ./install.sh --lang en
 
 In an interactive terminal, the installer offers the detected public IPv4 (recommended), another IPv4, or a DNS name. For unattended installation, use `--host PUBLIC_IP_OR_DOMAIN`; if public IP detection fails, an explicit host is required.
 
-For `vpn://` import, use **[AmneziaVPN 5.0.0.5 or later](https://github.com/amnezia-vpn/amnezia-client/releases)**, also available on Android via [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn). Alternatively, import the downloaded `.conf` in **AmneziaWG 3.1**. See the compatibility section below for the tested Android build, IPv6 panel access and other clients.
+With two public IPv4 addresses, use `--host` for the address in client profiles and `--egress-ipv4` for the second address assigned to the VPS's external interface. VPN clients use that second address when reaching the Internet through this server.
 
-The installer shows the panel password and the first Home `vpn://` link. Import it, connect, and open `http://10.8.0.1:51821` (or the internal address printed by the installer). Allow the selected UDP port in the provider firewall. If you missed the profile link, export the same client again:
+We recommend **AmneziaWG 3.1** for Windows and Android. The installer prints the panel password, an SSH port-forwarding command and a one-time link. Run the command on your computer and open the link in your browser. Download `Home_Admin.conf` for import into AmneziaWG on Windows or Android, or scan the QR code in AmneziaWG on your phone. To issue a new link, run `sudo awg-easy-3 first-profile`.
 
-```bash
-sudo awg-easy-3 export-client "Home admin"
-```
+For `vpn://` links, you can use **[AmneziaVPN 5.0.0.5 or later](https://github.com/amnezia-vpn/amnezia-client/releases)**. The Android app is also on [Google Play](https://play.google.com/store/apps/details?id=org.amnezia.vpn). Get the first profile's link with `sudo awg-easy-3 export-client "Home admin"`.
+
+Allow the selected UDP port in your provider's firewall, connect with the Home profile, then open `http://10.8.0.1:51821` or the internal address printed by the installer.
+
+### If you are installing a Cell
+
+On the server running the panel, enable the Main Node with `sudo awg-easy-3 enable-main-node` and select **Add Cell** to generate a one-time invitation. On a separate Linux VPS with Docker Compose v2, iproute2 and nftables, pull the same image version used by the Main Node and run `sudo env AWG_IMAGE=IMAGE_REFERENCE ./install-cell.sh` from the project directory. Paste the invitation when prompted. Manage the Cell's profiles from the Main Node panel. Allow the ports printed by the Cell installer in the provider firewall.
 
 ### Add the panel as an app
 
@@ -60,9 +65,11 @@ On systemd and OpenRC installations, the installer enables a stable-release chec
 
 Common commands include `sudo awg-easy-3 start|stop|restart|status|settings|logs|diagnose|update`, plus `reset-password`, `export-client NAME`, `uninstall`, and `reinstall`. Manage the boot check with `sudo awg-easy-3 auto-update status|enable|disable|run`; in particular, `sudo awg-easy-3 auto-update disable` turns the default on-boot check off. Run `sudo awg-easy-3 help` for the complete built-in reference.
 
+Under **Configuration backup**, you can download an encrypted archive and a separate recovery key file. To move to a new server, install the panel there first, then run `sudo awg-easy-3 restore /path/to/configuration.awgbackup /path/to/recovery-key.txt`. Restore recovers profiles, settings and control of the Cells. To reconnect the Cells, use the latest backup they acknowledged. See the [restore guide (Russian)](docs/INSTALLATION_RESTORE_20261106.ru.md).
+
 ## Technical features
 
-- AWG 3.1 configuration and AmneziaVPN `vpn://` export, plus optional `.conf` download.
+- AWG 3.1 profiles as `.conf` files and QR codes for AmneziaWG, with `vpn://` links for AmneziaVPN.
 - Per-client Home/Guest isolation with compact full-tunnel profiles.
 - Independent IPv4/IPv6 permissions in Access settings, without re-importing profiles.
 - Recent-handshake state, interval-average receive/transmit rates, handshake and endpoint diagnostics without traffic history.
@@ -73,20 +80,19 @@ Common commands include `sudo awg-easy-3 start|stop|restart|status|settings|logs
 - Dedicated nftables table, narrowly tagged `awg0` rules in Docker's
   `DOCKER-USER` chain when required, and no public Web UI port.
 - Pinned `linux/amd64` base images and official AWG source revisions.
-- No migration from 2.x, backup/restore, roles, or legacy WireGuard backend. Updates from 0.1.2 retain existing clients.
-- GeoIP-based selective routing is intentionally deferred pending a server-side design.
+- Updates from 0.1.2 retain existing clients. Migration from AWG-Easy 2.x and standard WireGuard are unsupported.
 
 ### Client access settings
 
 Expand **Access settings** on a client card to allow IPv4 and IPv6 independently. Both off disables the client; the current mode remains visible when the section is closed. Home/Guest is independent. Changes apply in both directions inside the VPN, including existing connections; keys, profiles, addresses, DNS and routes remain unchanged. The panel protects the current administration path and the last permitted Home client. Internal IPv4/IPv6 panel links are listed under VPN traffic permissions.
 
-**IPv6-only may lose DNS resolution:** AmneziaVPN may apply only its IPv4 DNS fields even when the profile contains IPv6 DNS. Direct IPv6 can still work; enabling IPv4 restores access to IPv4 DNS. No DNS bypass, NAT64, WARP or direct fallback is added. The panel cannot control traffic excluded by the client's split-tunnelling rules; disable those filters for baseline tests. Discovery relay uses IPv4 and does not include clients whose IPv4 is blocked.
+**IPv6-only may lose DNS resolution:** AmneziaVPN may apply only its IPv4 DNS fields even when the profile contains IPv6 DNS. Direct IPv6 can still work; enabling IPv4 restores access to IPv4 DNS. For IPv6-only use, we recommend AmneziaWG, which uses the IPv6 DNS servers in the `.conf` file. No DNS bypass, NAT64, WARP or direct fallback is added. The panel cannot control traffic excluded by the client's split-tunnelling rules; disable those filters for baseline tests. Discovery relay uses IPv4 and does not include clients whose IPv4 is blocked.
 
 ### GeoIP filtering
 
 Each client's Access settings can disable filtering, block selected countries or allow only those countries. Enter country names in the panel language or two-letter codes, separated by commas, then save. No VPN profile reimport is needed.
 
-This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 in both VPN ↔ internet directions, including established connections. Home access to the panel and other Home clients is unchanged. Applications excluded from the VPN are outside its scope; there is no automatic direct fallback. An IP country does not guarantee a service's nationality, accuracy or protection from VPN detection. Requests to an external DNS resolver may also be blocked.
+This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 in both VPN ↔ internet directions, including established connections. Home access to the panel and other Home clients is unchanged. Applications excluded from the VPN are outside its scope; there is no automatic direct fallback. If traffic needs a different route, keep it in the VPN and use the country-based exit settings to send it through a Cell. An IP country does not guarantee a service's nationality, accuracy or protection from VPN detection. Requests to an external DNS resolver may also be blocked.
 
 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) is downloaded and updated automatically. Failed updates retain the previous database; without a usable database, an active filter denies internet access. The panel displays database status. See the [implementation and test report](docs/GEOIP_DATABASE.md).
 
@@ -102,7 +108,7 @@ In AWG‑Easy 3, a Cell can accept VPN connections and serve as an internet exit
 
 You can deploy the Main Node and Cells on Linux VPSs from providers of your choice. When creating a profile, you can choose separately **which server the user connects to** and **which server their traffic exits through**. You can change the exit for an existing profile in the panel.
 
-If some traffic needs a different exit, you can add a GeoIP rule. Traffic to IP addresses in the selected countries goes through the specified server, and the rest uses the profile’s default exit.
+If some traffic needs a different exit, you can add one GeoIP rule per profile. The rule can cover several countries with one selected exit. The rest of the traffic uses the profile's default exit.
 
 ### Connection diagnostics
 
@@ -128,9 +134,11 @@ handshakes as a failed service or restart the container solely for that reason.
 
 AWG 3.x profiles require an AWG 3.x-capable client; ordinary WireGuard and older AWG clients are not compatible. AWG-Easy 3 is independent of the client projects.
 
-- **Android, tested alternative:** [AmneziaWG release v3.1.20260814](https://github.com/amnezia-vpn/amneziawg-android/releases/tag/v3.1.20260814). Its About screen reports app **3.1.20260813**, backend **3.1.20260814**. On 2026-09-09, the user confirmed import of our `.conf`, connection, and panel access over both IPv4 and IPv6 on Honor 50. Use file import, not `vpn://`; **2.0.1 is not compatible**. Downloads use a short ASCII tunnel name, e.g. `Honor_50.conf`; the displayed client name and profile contents do not change. Non-ASCII-only names use `AWG-client.conf`.
-- **Desktop, evaluation candidate:** [Throne 1.3.0-beta.2](https://github.com/throneproj/Throne/releases/tag/1.3.0-beta.2) implements AWG 3.x configuration fields, including `RandomTrailers` and `DisableCookies`. Try `.conf` import. This is a beta; **IPv6 panel access and Home networking have not been field-tested with AWG-Easy 3**, so we do not yet call it an IPv6-verified replacement.
-- **Advanced candidate:** [Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) implements AWG 3.0/3.1. It needs a matching YAML configuration with `amnezia-wg-option.version: 3`; not every graphical client bundles this core. Import, IPv6 panel access and Home networking are not verified here.
+- **Windows:** [AmneziaWG 3.1.0 or later](https://github.com/amnezia-vpn/amneziawg-windows-client/releases). `.conf` import and IPv4/IPv6 connections were verified with a panel profile.
+- **Android:** [AmneziaWG v3.1.20260814 or later](https://github.com/amnezia-vpn/amneziawg-android/releases). `.conf` import, connection and panel access over IPv4 and IPv6 were verified on an Honor 50.
+- **Advanced candidate:** [Mihomo 1.19.30](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.30) implements AWG 3.0/3.1. It needs a matching YAML configuration with `amnezia-wg-option.version: 3`; not every graphical client bundles this core.
+
+Downloaded `.conf` names are transliterated to ASCII. For example, a profile named «Миша» downloads as `Misha.conf`.
 
 **AmneziaVPN 5.0.2.1 on Android:** the Honor 50 comparison found an IPv6 panel timeout, while the same profile worked in the separate AmneziaWG app. Its [Android route processing](https://github.com/amnezia-vpn/amnezia-client/blob/5.0.2.1/client/android/protocolApi/src/main/kotlin/ProtocolConfig.kt) replaces `::/0` with `2000::/3`, excluding the panel's internal ULA address even in All sites mode. Use the IPv4 panel address or the tested Android alternative. This is not a claim about every AmneziaVPN version/platform. Internet access, DNS, Home peer services and discovery require their own tests; opening the panel alone does not certify them.
 
@@ -140,7 +148,7 @@ The pinned AWG 3.1 engine, Docker deployment, AmneziaVPN Android import, IPv4/IP
 
 ## Design philosophy
 
-**Protection Against Authoritarian Hypocrisy** — «Защита от чертей» in the Russian original — is the author's deliberately provocative, irreverent name for the LGBTQ+/Pride theme. Its target is the hypocrisy of publicly backing an authoritarian regime and its internet censorship while privately seeking tools to get around those same restrictions.
+**Protection Against Authoritarian Hypocrisy** — «Защита от чертей» in the Russian original — is the author's deliberately provocative, satirical name for the LGBTQ+/Pride theme. Its target is the hypocrisy of publicly backing an authoritarian regime and its internet censorship while privately seeking tools to get around those same restrictions.
 
 The Pride colours and LGBTQ+ references express the developer's values and the project's cultural identity. The rainbow stays: authoritarian loyalists and anti-LGBTQ+ bigots can decide for themselves whether they want to use it. That discomfort and voluntary self-selection are intentional; this is more than decoration.
 
