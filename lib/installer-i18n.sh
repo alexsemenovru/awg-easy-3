@@ -867,13 +867,13 @@ awg_installer_format() {
         zh-cn) printf '%s' 'nftables 表 inet awg_easy_3 已存在；安装程序不会覆盖非本次创建或残留的表' ;;
         *) printf '%s' 'nftables table inet awg_easy_3 already exists; the installer will not overwrite an unowned or stale table' ;;
       esac ;;
-    'Selected random AWG UDP port: %s')
+    'Selected AWG UDP port: %s')
       case "${AWG_LANG_VALUE:-en}" in
-        ru) printf '%s' 'Выбран случайный UDP-порт AWG: %s' ;;
-        fa) printf '%s' 'پورت تصادفی AWG UDP انتخاب شد: %s' ;;
-        es) printf '%s' 'Puerto UDP de AWG elegido al azar: %s' ;;
-        zh-cn) printf '%s' '已随机选择 AWG UDP 端口：%s' ;;
-        *) printf '%s' 'Selected random AWG UDP port: %s' ;;
+        ru) printf '%s' 'Выбран UDP-порт AWG: %s' ;;
+        fa) printf '%s' 'پورت UDP برای AWG انتخاب شد: %s' ;;
+        es) printf '%s' 'Puerto UDP de AWG seleccionado: %s' ;;
+        zh-cn) printf '%s' '已选择 AWG UDP 端口：%s' ;;
+        *) printf '%s' 'Selected AWG UDP port: %s' ;;
       esac ;;
     'Using the explicitly selected local linux/amd64 image')
       case "${AWG_LANG_VALUE:-en}" in

@@ -66,13 +66,24 @@ test('bad or unavailable randomness fails with an actionable manual-port option'
   fails(run('od() { return 1; }\nrandom_port_candidate'), /unable to read random port data/);
 });
 
-test('random selector skips old default and occupied ports before selecting a free one', shellOptions, () => {
+test('default selector prefers UDP 443 even if Docker publishes TCP 443', shellOptions, () => {
+  succeeds(run(`
+    ss() { :; }
+    docker() {
+      case "$1" in ps) printf '0123abcd';; inspect) printf '443/tcp 443\\n';; *) return 2;; esac
+    }
+    od() { return 2; }
+    choose_default_udp_port
+  `), '443');
+});
+
+test('when UDP 443 is occupied, the random fallback skips occupied ports and 51820', shellOptions, () => {
   succeeds(run(`${freePorts}
     random_port_candidate() {
       case "$random_attempt" in 1) printf '51820';; 2) printf '30000';; *) printf '40000';; esac
     }
-    ss() { case "$*" in *':30000') printf 'UNCONN occupied';; esac; }
-    choose_random_udp_port
+    ss() { case "$*" in *':443'|*':30000') printf 'UNCONN occupied';; esac; }
+    choose_default_udp_port
   `), '40000');
 });
 
@@ -80,7 +91,7 @@ test('random selector bounds retries when all candidates are busy', shellOptions
   fails(run(`${freePorts}
     random_port_candidate() { printf '40000'; }
     ss() { printf 'UNCONN occupied'; }
-    choose_random_udp_port
+    choose_default_udp_port
   `), /after 128 attempts; use --port UDP_PORT/);
 });
 
@@ -100,7 +111,7 @@ test('Docker DNAT port without a listening proxy is reserved only for its protoc
   const dockerPorts = `
     ss() { :; }
     docker() {
-      case "$1" in ps) printf '0123abcd';; inspect) printf '53/udp 40000\\n80/tcp 45000\\n';; *) return 2;; esac
+      case "$1" in ps) printf '0123abcd';; inspect) printf '443/udp 443\\n53/udp 40000\\n80/tcp 45000\\n';; *) return 2;; esac
     }
   `;
   succeeds(run(`${dockerPorts}
@@ -111,7 +122,7 @@ test('Docker DNAT port without a listening proxy is reserved only for its protoc
   `), 'protocol-aware');
   succeeds(run(`${dockerPorts}
     random_port_candidate() { if [ "$random_attempt" -eq 1 ]; then printf '40000'; else printf '45000'; fi; }
-    choose_random_udp_port
+    choose_default_udp_port
   `), '45000');
 });
 
@@ -124,7 +135,7 @@ test('socket and Docker inspection failures cannot be mistaken for a free port',
   ]) {
     fails(run(`${freePorts}\n${stub}
       random_port_candidate() { printf '40000'; }
-      selected=$(choose_random_udp_port)
+      selected=$(choose_default_udp_port)
       printf 'SELECTED %s' "$selected"
     `), message);
   }
@@ -146,13 +157,13 @@ test('noninteractive panel conflict explains the option instead of silently chan
   `), /rerun with --panel-port 51822/);
 });
 
-test('random selection is only a clean-install step and exported before bootstrap', () => {
-  const selection = installer.indexOf('AWG_PORT_VALUE=$(choose_random_udp_port)');
+test('automatic selection only runs on clean install without an explicit port', () => {
+  const selection = installer.indexOf('AWG_PORT_VALUE=$(choose_default_udp_port)');
   assert.ok(selection > installer.indexOf('[ ! -e data/state.json ]'));
-  assert.match(installer, /if \[ "\$AWG_PORT_EXPLICIT" -eq 0 \]; then\s+AWG_PORT_VALUE=\$\(choose_random_udp_port\)/);
+  assert.match(installer, /if \[ "\$AWG_PORT_EXPLICIT" -eq 0 \]; then\s+AWG_PORT_VALUE=\$\(choose_default_udp_port\)/);
   assert.ok(selection < installer.indexOf('export AWG_PORT='));
   assert.match(installer, /-e AWG_PORT="\$AWG_PORT_VALUE"/);
   const manager = fs.readFileSync(path.join(__dirname, '..', '..', 'awg-easy-3'), 'utf8');
   const update = manager.slice(manager.indexOf('  update)'), manager.indexOf('  reset-password)'));
-  assert.doesNotMatch(update, /init|reinstall|choose_random|AWG_PORT=/);
+  assert.doesNotMatch(update, /init|reinstall|choose_default_udp_port|AWG_PORT=/);
 });

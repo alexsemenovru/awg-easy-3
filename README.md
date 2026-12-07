@@ -116,7 +116,7 @@ If some traffic needs a different exit, you can add one GeoIP rule per profile. 
 
 ## Installation options and conflicts
 
-Without `--port` or `AWG_PORT`, a clean installation selects one free random UDP port in **20000–60000** (excluding the old default `51820`). The installer checks host sockets and Docker-published ports, then prints the selected endpoint and includes it in client profiles. Allow that UDP port in the VPS/provider firewall. Normal updates preserve the saved port; a clean reinstall selects again unless given an explicit port. A random port is not a guarantee against VPN detection or IP blocking.
+Without `--port` or `AWG_PORT`, a clean installation tries UDP port `443` first. If it is in use, the installer selects a free random UDP port in **20000–60000**, excluding `51820`. The installer checks host sockets and Docker-published ports, then prints the selected endpoint and includes it in client profiles. Allow that UDP port in the VPS/provider firewall. Normal updates preserve the saved port; a clean reinstall selects again unless given an explicit port. A random port is not a guarantee against VPN detection or IP blocking.
 
 Optional `--port`, `--panel-port`, and `--lang en|ru|fa|es|zh-cn` arguments select the AWG UDP port, VPN-only panel TCP port, and interface language. If the default panel TCP port is occupied, an interactive run suggests the next free port and asks for confirmation; an explicitly supplied occupied port remains a strict error. English is the default; Persian uses an RTL layout. Russian, Spanish, and Simplified Chinese are also included.
 

@@ -529,7 +529,12 @@ random_port_candidate() {
   die "unable to choose a random port; use --port UDP_PORT"
 }
 
-choose_random_udp_port() {
+choose_default_udp_port() {
+  if ! port_in_use udp 443; then
+    printf '%s\n' 443
+    return 0
+  fi
+
   random_attempt=0
   while [ "$random_attempt" -lt 128 ]; do
     random_attempt=$((random_attempt + 1))
@@ -614,10 +619,11 @@ if nft list table inet awg_easy_3 >/dev/null 2>&1; then
 fi
 
 if [ "$AWG_PORT_EXPLICIT" -eq 0 ]; then
-  AWG_PORT_VALUE=$(choose_random_udp_port)
-  info "Selected random AWG UDP port: %s" "$AWG_PORT_VALUE"
+  AWG_PORT_VALUE=$(choose_default_udp_port)
+  info "Selected AWG UDP port: %s" "$AWG_PORT_VALUE"
+else
+  AWG_PORT_VALUE=$(choose_available_port udp "$AWG_PORT_VALUE" "$AWG_PORT_EXPLICIT" "$(message 'AWG UDP')")
 fi
-AWG_PORT_VALUE=$(choose_available_port udp "$AWG_PORT_VALUE" "$AWG_PORT_EXPLICIT" "$(message 'AWG UDP')")
 AWG_PANEL_PORT_VALUE=$(choose_available_port tcp "$AWG_PANEL_PORT_VALUE" "$AWG_PANEL_PORT_EXPLICIT" "$(message 'Panel TCP')")
 
 export AWG_HOST="$AWG_HOST_VALUE"
