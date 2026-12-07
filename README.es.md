@@ -158,7 +158,7 @@ AWG 3.1, Docker, la importación en AmneziaVPN para Android, IPv4/IPv6, el aisla
 
 Los colores Pride y las referencias LGBTQ+ expresan los valores del desarrollador y la identidad cultural del proyecto. El arcoíris se queda: quienes respaldan el autoritarismo o rechazan a las personas LGBTQ+ deciden por sí mismos si quieren utilizar el panel. Esa incomodidad y esa autoselección voluntaria son intencionadas; el diseño va más allá de la decoración.
 
-El software sigue técnicamente disponible para todo el mundo. El tema no comprueba creencias, autentica usuarios, filtra tráfico ni controla el acceso. El fondo Pride aprobado se conserva en la próxima versión y en el futuro diseño Fluent/Aero.
+El software sigue técnicamente disponible para todo el mundo. El tema no comprueba creencias, autentica usuarios, filtra tráfico ni controla el acceso. El fondo Pride distintivo se ve a través de los paneles translúcidos inspirados en Fluent y Aero.
 
 ## Licencia y atribución
 

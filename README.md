@@ -156,7 +156,7 @@ The pinned AWG 3.1 engine, Docker deployment, AmneziaVPN Android import, IPv4/IP
 
 The Pride colours and LGBTQ+ references express the developer's values and the project's cultural identity. The rainbow stays: authoritarian loyalists and anti-LGBTQ+ bigots can decide for themselves whether they want to use it. That discomfort and voluntary self-selection are intentional; this is more than decoration.
 
-The software remains technically available to everyone. The theme does not authenticate users, inspect beliefs, filter traffic or control access. The approved Pride background will remain in the forthcoming release and Fluent/Aero design work.
+The software remains technically available to everyone. The theme does not authenticate users, inspect beliefs, filter traffic or control access. The signature Pride background shows through translucent panels inspired by Fluent and Aero.
 
 ## License and attribution
 
