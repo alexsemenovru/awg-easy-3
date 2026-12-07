@@ -100,7 +100,11 @@ This is IP-range filtering, not domain filtering: nftables checks IPv4 and IPv6 
 
 **Downgrade:** first enabling GeoIP promotes saved state to v2, even if filters are later disabled. Version 0.1.5 cannot read it. Keep a protected data backup before enabling this feature; simply reverting the image is not supported afterward.
 
-<a name="nodes-and-cells"></a>
+### Connection diagnostics
+
+“Recent connection” means a handshake within the last 150 seconds, not a guarantee that the device is still connected. Rates are interval averages in bits/s: ↓ sent to the client, ↑ received from it. Server counters may include control traffic; sending does not prove delivery. The first sample shows “Measuring…”, and a failed or timed-out read shows “Data unavailable” instead of stale rates. Expand the diagnostic details to see the actual sampling interval.
+
+## Nodes and Cells
 
 ### How do Nodes and Cells relate to Amnezia Cascade?
 
@@ -113,10 +117,6 @@ In AWG‑Easy 3, a Cell can accept VPN connections and serve as an internet exit
 You can deploy the Main Node and Cells on Linux VPSs from providers of your choice. When creating a profile, you can choose separately **which server the user connects to** and **which server their traffic exits through**. You can change the exit for an existing profile in the panel.
 
 If some traffic needs a different exit, you can add one GeoIP rule per profile. The rule can cover several countries with one selected exit. The rest of the traffic uses the profile's default exit.
-
-### Connection diagnostics
-
-“Recent connection” means a handshake within the last 150 seconds, not a guarantee that the device is still connected. Rates are interval averages in bits/s: ↓ sent to the client, ↑ received from it. Server counters may include control traffic; sending does not prove delivery. The first sample shows “Measuring…”, and a failed or timed-out read shows “Data unavailable” instead of stale rates. Expand the diagnostic details to see the actual sampling interval.
 
 ## Installation options and conflicts
 
