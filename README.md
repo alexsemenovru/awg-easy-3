@@ -6,7 +6,7 @@
 
 An intentionally small Docker web panel for **AmneziaWG 3.x**. This is an independent, non-commercial fork of [JohnnyVBut/awg-easy](https://github.com/JohnnyVBut/awg-easy), rebuilt around clean AWG 3.x installations.
 
-> Current release: **0.1.6**, with AWG engine **v3.1.20260828**. Existing profiles remain valid. See the [release notes](docs/releases/v0.1.6.md).
+> Current release: **1.0.0**, with AWG engine **v3.1.20261116**. Existing profiles remain valid. See the [release notes](docs/releases/v1.0.0.md).
 
 ## At a glance
 

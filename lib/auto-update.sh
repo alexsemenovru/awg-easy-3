@@ -327,6 +327,29 @@ awg_easy_update_on_exit() {
   exit "$update_exit_status"
 }
 
+awg_easy_main_migration_needed() {
+  case "$1" in
+    0.*|*-*) return 1 ;;
+  esac
+  [ -x "$project_dir/enable-main-node.sh" ] || return 1
+  # A restore owns installation state until its own startup is complete.
+  [ ! -e "$project_dir/.restore/transaction.json" ] \
+    && [ ! -L "$project_dir/.restore/transaction.json" ] || return 1
+  [ -f "$project_dir/.update/main-bootstrap" ] \
+    || { [ ! -e "$project_dir/.env.cells-main" ] && [ ! -L "$project_dir/.env.cells-main" ]; }
+}
+
+awg_easy_finish_main_migration() {
+  migration_dir="$project_dir/.update"
+  migration_marker="$migration_dir/main-bootstrap"
+  [ ! -L "$migration_dir" ] && [ ! -L "$migration_marker" ] || return 1
+  install -d -m 0700 "$migration_dir" || return 1
+  (umask 077; : > "$migration_marker") || return 1
+  printf 'Preparing the Main Node on the upgraded panel...\n'
+  "$project_dir/enable-main-node.sh" && awg_easy_wait_healthy || return 1
+  rm -f -- "$migration_marker"
+}
+
 awg_easy_run_stable_update() {
   update_mode=${1:-manual}
   AWG_EASY_UPDATE_MAIN=false
@@ -374,6 +397,14 @@ awg_easy_run_stable_update() {
       printf 'Automatic update skipped because AWG-Easy 3 was deliberately stopped.\n'
       return 0
     fi
+  fi
+
+  # The updater shipped with v0.1.6 replaces the panel only. Its next
+  # scheduled invocation uses this manager and can finish host provisioning,
+  # even if the package registry is temporarily unavailable.
+  if awg_easy_main_migration_needed "$current_version"; then
+    awg_easy_finish_main_migration || die 'Main Node setup did not complete and will be retried at the next update check.'
+    return
   fi
 
   AWG_EASY_UPDATE_STAGE=$(mktemp -d /tmp/awg-easy-3-update.XXXXXX) \
@@ -463,5 +494,8 @@ awg_easy_run_stable_update() {
     awg_easy_rollback_update "$current_commit" "container health check failed"
   fi
   AWG_EASY_UPDATE_ROLLBACK_COMMIT=
+  if awg_easy_main_migration_needed "$latest_version"; then
+    awg_easy_finish_main_migration || die 'Main Node setup did not complete and will be retried at the next update check.'
+  fi
   printf 'AWG-Easy 3 was updated successfully from %s to %s.\n' "$current_version" "$latest_version"
 }

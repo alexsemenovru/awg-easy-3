@@ -6,7 +6,7 @@
 
 Un panel Docker sencillo para **AmneziaWG 3.x**. Es un fork independiente y no comercial de [JohnnyVBut/awg-easy](https://github.com/JohnnyVBut/awg-easy), reconstruido para instalaciones limpias de AWG 3.x.
 
-> Versión actual: **0.1.6**, con el motor AWG **v3.1.20260828**. Los perfiles existentes siguen siendo válidos. Consulte las [notas de la versión](docs/releases/v0.1.6.md).
+> Versión actual: **1.0.0**, con el motor AWG **v3.1.20261116**. Los perfiles existentes siguen siendo válidos. Consulte las [notas de la versión](docs/releases/v1.0.0.md).
 
 ## Funciones principales
 

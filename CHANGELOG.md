@@ -1,11 +1,29 @@
 # Changelog
 
-## Unreleased
+## v1.0.0 — Nodes and Cells
 
-- Start the Main Node on a standard installation. Install a Cell with `install.sh --slave` and a one-time invitation, or provision a replacement Main Node with `install.sh --restore` and a backup archive and key file.
+### Networking and recovery
+
+- Manage VPN entry, Internet exit and profile settings from one Main Node. Add Cells with one-time AWG invitations and choose a country-based exit per profile. Cells retain their last applied settings if the Main Node becomes unreachable.
+- Use signed BitTorrent DHT locators and authenticated technical relay when direct management connectivity fails. User VPN traffic stays on its configured AWG routes.
+- Back up profiles, settings and Cell recovery grants in an encrypted archive with a separate recovery key. Recover on a new server with `install.sh --restore`.
+- Use numbered Home groups, a stable internal IPv6 panel address and separate public IPv4 addresses for the client entry point and Internet exit.
+
+### Installation and updates
+
+- Start the Main Node on a standard installation. Install a Cell with `install.sh --slave` and a one-time invitation. Cells follow the Main Node's stable version through authenticated maintenance.
 - Prefer UDP port 443 on clean installs. When it is in use, select a free random UDP port in 20000–60000, excluding 51820. Explicit ports and saved endpoints take precedence.
-- Start a bounded BitTorrent DHT discovery worker with Main/Cell services. Persist bootstrap contacts and verify signed role-specific locators; reserve a separate UDP port during installation. Discovery failures do not change VPN routing. Technical relay and backup/restore remain unfinished.
-- Apply `--lang` to installer prompts, errors, help and completion instructions in all five panel languages, including the initial password and VPN-link output. Keep package-manager and Docker diagnostics unchanged. Recognize translated yes/no answers during installation and removal.
+- Check for stable updates after boot and daily on systemd and OpenRC. Preserve profiles, passwords and endpoint settings. An upgrade from `v0.1.6` finishes Main Node setup at the next automatic update check.
+- Localize the installer in five languages, offer the detected public IPv4 and deliver the first profile as a QR code or `.conf` through a one-time local page over SSH.
+- Update the AWG engine to `v3.1.20261116`.
+
+### Panel and diagnostics
+
+- Add optional authenticator codes with password-only, password-plus-code and code-only sign-in. SSH password reset restores password sign-in and closes active sessions.
+- Introduce translucent Fluent- and Aero-inspired panels over the Pride background. Add tooltips, clearer route controls, profile renaming and ASCII transliteration for downloaded file names.
+- Queue bounded anonymous bug reports and deliver summaries through the collector. Keep profile keys, client IPs and raw traffic out of reports.
+
+See the [release notes](docs/releases/v1.0.0.md) for user-facing highlights.
 
 ## v0.1.6 — 2026-09-12
 

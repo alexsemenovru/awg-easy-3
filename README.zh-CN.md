@@ -6,7 +6,7 @@
 
 一个面向 **AmneziaWG 3.x** 的轻量 Docker 管理面板。本项目是 [JohnnyVBut/awg-easy](https://github.com/JohnnyVBut/awg-easy) 的独立、非商业分支，专为全新安装 AWG 3.x 而重新构建。
 
-> 当前版本：**0.1.6**，使用 AWG **v3.1.20260828** 引擎。现有配置继续有效。请参阅[发行说明](docs/releases/v0.1.6.md)。
+> 当前版本：**1.0.0**，使用 AWG **v3.1.20261116** 引擎。现有配置继续有效。请参阅[发行说明](docs/releases/v1.0.0.md)。
 
 ## 功能概览
 

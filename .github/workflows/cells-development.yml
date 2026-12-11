@@ -50,6 +50,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: docker/setup-buildx-action@v3
       - name: Build the production Dockerfile without publishing
         uses: docker/build-push-action@v6
@@ -83,6 +85,10 @@ jobs:
         run: |
           sudo modprobe tun
           node scripts/test-awg-upgrade.cjs awg-easy-3:cells-ci
+      - name: Verify the published v0.1.6 automatic updater and Main Node migration
+        run: |
+          sudo touch /var/tmp/ALLOW_AWG_LEGACY_UPDATE_TEST
+          sudo AWG_DISPOSABLE_HOST_TEST=1 sh scripts/test-legacy-auto-update-host.sh awg-easy-3:cells-ci
       - name: Verify real encrypted control RPC through a relay
         shell: bash
         run: |
