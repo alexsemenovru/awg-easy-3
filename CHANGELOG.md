@@ -13,7 +13,7 @@
 
 - Start the Main Node on a standard installation. Install a Cell with `install.sh --slave` and a one-time invitation. Cells follow the Main Node's stable version through authenticated maintenance.
 - Prefer UDP port 443 on clean installs. When it is in use, select a free random UDP port in 20000–60000, excluding 51820. Explicit ports and saved endpoints take precedence.
-- Check for stable updates after boot and daily on systemd and OpenRC. Preserve profiles, passwords and endpoint settings. An upgrade from `v0.1.6` finishes Main Node setup at the next automatic update check.
+- Check for stable updates after boot and daily on systemd and OpenRC. Preserve profiles, passwords and endpoint settings. An upgrade from a stock `v0.1.6` installation finishes Main Node setup when its boot update hook next runs. That check also installs the daily schedule.
 - Localize the installer in five languages, offer the detected public IPv4 and deliver the first profile as a QR code or `.conf` through a one-time local page over SSH.
 - Update the AWG engine to `v3.1.20261116`.
 

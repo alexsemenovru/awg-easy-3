@@ -347,6 +347,20 @@ awg_easy_finish_main_migration() {
   (umask 077; : > "$migration_marker") || return 1
   printf 'Preparing the Main Node on the upgraded panel...\n'
   "$project_dir/enable-main-node.sh" && awg_easy_wait_healthy || return 1
+  # Older installations have an enabled boot-only hook. Refresh its schedule
+  # after successful provisioning without enabling a previously disabled hook.
+  case "$(awg_easy_auto_update_backend)" in
+    systemd)
+      if systemctl is-enabled --quiet awg-easy-3-update.timer \
+        && ! grep -Fxq 'OnUnitActiveSec=1d' "$AWG_EASY_UPDATE_TIMER"; then
+        awg_easy_auto_update_enable_systemd || return 1
+      fi ;;
+    openrc)
+      if [ -e /etc/runlevels/default/awg-easy-3-update ] \
+        && ! grep -Fq 'wait_update_interval 86400' "$AWG_EASY_UPDATE_OPENRC_RUNNER"; then
+        awg_easy_auto_update_enable_openrc || return 1
+      fi ;;
+  esac
   rm -f -- "$migration_marker"
 }
 

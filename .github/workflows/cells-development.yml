@@ -71,6 +71,10 @@ jobs:
           fixture=$(docker create awg-easy-3:cells-ci)
           trap 'docker rm -f "$fixture" >/dev/null 2>&1 || true' EXIT
           docker cp "$fixture:/app/node_modules" ./src/node_modules
+      - name: Verify the published v0.1.6 automatic updater and Main Node migration
+        run: |
+          sudo touch /var/tmp/ALLOW_AWG_LEGACY_UPDATE_TEST
+          sudo AWG_DISPOSABLE_HOST_TEST=1 sh scripts/test-legacy-auto-update-host.sh awg-easy-3:cells-ci
       - name: Run full Linux suite with nft kernel checks
         shell: bash
         run: |
@@ -85,10 +89,6 @@ jobs:
         run: |
           sudo modprobe tun
           node scripts/test-awg-upgrade.cjs awg-easy-3:cells-ci
-      - name: Verify the published v0.1.6 automatic updater and Main Node migration
-        run: |
-          sudo touch /var/tmp/ALLOW_AWG_LEGACY_UPDATE_TEST
-          sudo AWG_DISPOSABLE_HOST_TEST=1 sh scripts/test-legacy-auto-update-host.sh awg-easy-3:cells-ci
       - name: Verify real encrypted control RPC through a relay
         shell: bash
         run: |
