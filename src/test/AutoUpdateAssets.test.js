@@ -68,6 +68,23 @@ test('daily update integration uses native service mechanisms and no cron or ext
   assert.doesNotMatch(updater + installer, /\bcrontab\b|\/etc\/cron|docker run.*update/i);
 });
 
+test('upgrading keeps disabled systemd update checks disabled', shellOptions, () => {
+  const result = spawnSync(shell, ['-s'], {
+    input: `${updater}\n` + String.raw`
+      awg_easy_auto_update_backend() { printf '%s\n' systemd; }
+      systemctl() {
+        [ "$*" = 'is-enabled --quiet awg-easy-3-update.timer' ] || exit 91
+        return 1
+      }
+      awg_easy_auto_update_enable_systemd() { exit 92; }
+      awg_easy_refresh_update_schedule
+    `,
+    encoding: 'utf8', timeout: 10_000, windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 for (const status of [0, 1, 2]) {
   test(`OpenRC worker continues daily after update status ${status}`, shellOptions, () => {
     const match = updater.match(/cat > "\$AWG_EASY_UPDATE_OPENRC_RUNNER" <<'EOF' \|\| return 1\n([\s\S]*?)\nEOF/);

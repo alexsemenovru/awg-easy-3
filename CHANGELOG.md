@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1
+
+- Refresh an enabled legacy systemd update timer while the updater is running. Daily checks start even if the Main Node needs another attempt to start.
+- Keep disabled automatic updates disabled. Preserve existing profiles and settings when enabling Main Node support for Cells.
+
 ## v1.0.0 — Nodes and Cells
 
 ### Networking and recovery

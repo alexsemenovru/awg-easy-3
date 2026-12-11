@@ -1,6 +1,6 @@
 {
   "name": "awg-easy-3",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A simple self-hosted web panel for AmneziaWG 3.x.",
   "main": "server.js",
   "scripts": {

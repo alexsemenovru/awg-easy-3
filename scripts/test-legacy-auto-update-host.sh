@@ -23,6 +23,9 @@ project="$lab/installed"
 real_docker=$(command -v docker)
 cleanup() {
   result=$?
+  if [ -f "$lab/blocked-main-interface" ]; then
+    ip link delete awgmainb0 || result=1
+  fi
   if [ -f /etc/awg-easy-3-install-dir ] && [ "$(cat /etc/awg-easy-3-install-dir)" = "$project" ]; then
     "$project/install.sh" --uninstall >"$lab/cleanup.log" 2>&1 || result=1
   fi
@@ -85,10 +88,35 @@ export GIT_CONFIG_VALUE_0=https://github.com/alexsemenovru/awg-easy-3.git
 [ "$(fingerprint)" = "$before" ]
 printf 'PASS: v0.1.6 automatic updater installed v%s and preserved the tunnel and credentials.\n' "$version"
 
-/usr/local/sbin/awg-easy-3 auto-update run >"$lab/migration.log" 2>&1
+# Run through the actual boot-only service so the migration takes place while
+# the updater's own systemd unit is active. A foreign interface blocks Main.
+ip link add awgmainb0 type dummy
+touch "$lab/blocked-main-interface"
+if systemctl start awg-easy-3-update.service; then
+  printf '%s\n' 'Main provisioning unexpectedly succeeded with an occupied interface.' >&2
+  exit 1
+fi
+journalctl -u awg-easy-3-update.service -n 40 --no-pager -o cat >"$lab/migration.log"
+grep -Fq 'Error: network interface awgmainb0 is already in use' "$lab/migration.log"
+test -f "$project/.update/main-bootstrap"
+test ! -S "$project/cell-status/control.sock"
+grep -Fxq 'OnUnitActiveSec=1d' /etc/systemd/system/awg-easy-3-update.timer
+systemctl show -p TimersMonotonic --value awg-easy-3-update.timer | grep -Fq 'OnUnitActiveUSec='
+systemctl is-active --quiet awg-easy-3-update.timer
+case "$(systemctl show -p NextElapseUSecMonotonic --value awg-easy-3-update.timer)" in
+  ''|0|n/a|infinity) exit 1 ;;
+esac
+[ "$(fingerprint)" = "$before" ]
+ip link delete awgmainb0
+rm "$lab/blocked-main-interface"
+
+if ! systemctl start awg-easy-3-update.service; then
+  journalctl -u awg-easy-3-update.service -n 40 --no-pager >"$lab/migration.log"
+  exit 1
+fi
 test -S "$project/cell-status/control.sock"
 test ! -e "$project/.update/main-bootstrap"
 [ "$(docker inspect -f '{{.State.Running}}' awg-easy-3-main-cell)" = true ]
 [ "$(fingerprint)" = "$before" ]
 grep -Fxq 'OnUnitActiveSec=1d' /etc/systemd/system/awg-easy-3-update.timer
-printf '%s\n' 'PASS: the next automatic check enabled Main Node and kept the same tunnel and credentials.'
+printf '%s\n' 'PASS: the live timer switched to daily even when Main provisioning was blocked; the next check enabled Main and preserved the tunnel and credentials.'

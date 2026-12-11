@@ -62,13 +62,15 @@ Unit=awg-easy-3-update.service
 WantedBy=timers.target
 EOF
   chmod 0644 "$AWG_EASY_UPDATE_SERVICE" "$AWG_EASY_UPDATE_TIMER" || return 1
-  if ! systemctl daemon-reload; then
-    awg_easy_auto_update_disable
-    return 1
-  fi
-  if ! systemctl enable --now awg-easy-3-update.timer; then
-    awg_easy_auto_update_disable
-    return 1
+  if [ "${1:-}" = refresh ]; then
+    # Rearm the boot-only timer even if its one shot has already elapsed.
+    # Restarting the timer does not stop the update service running this code.
+    systemctl daemon-reload && systemctl restart awg-easy-3-update.timer || return 1
+  else
+    if ! systemctl daemon-reload || ! systemctl enable --now awg-easy-3-update.timer; then
+      awg_easy_auto_update_disable
+      return 1
+    fi
   fi
   awg_easy_update_message 'Automatic stable update checks are enabled with systemd.\n'
 }
@@ -347,21 +349,25 @@ awg_easy_finish_main_migration() {
   (umask 077; : > "$migration_marker") || return 1
   printf 'Preparing the Main Node on the upgraded panel...\n'
   "$project_dir/enable-main-node.sh" && awg_easy_wait_healthy || return 1
-  # Older installations have an enabled boot-only hook. Refresh its schedule
-  # after successful provisioning without enabling a previously disabled hook.
-  case "$(awg_easy_auto_update_backend)" in
-    systemd)
-      if systemctl is-enabled --quiet awg-easy-3-update.timer \
-        && ! grep -Fxq 'OnUnitActiveSec=1d' "$AWG_EASY_UPDATE_TIMER"; then
-        awg_easy_auto_update_enable_systemd || return 1
-      fi ;;
-    openrc)
-      if [ -e /etc/runlevels/default/awg-easy-3-update ] \
-        && ! grep -Fq 'wait_update_interval 86400' "$AWG_EASY_UPDATE_OPENRC_RUNNER"; then
-        awg_easy_auto_update_enable_openrc || return 1
-      fi ;;
-  esac
+  if [ "$(awg_easy_auto_update_backend)" = openrc ] \
+    && [ -e /etc/runlevels/default/awg-easy-3-update ] \
+    && ! grep -Fq 'wait_update_interval 86400' "$AWG_EASY_UPDATE_OPENRC_RUNNER"; then
+    awg_easy_auto_update_enable_openrc || return 1
+  fi
   rm -f -- "$migration_marker"
+}
+
+awg_easy_refresh_update_schedule() {
+  # Update the schedule separately so a failure to provision Main cannot
+  # leave an upgraded installation checking only after boot.
+  [ "$(awg_easy_auto_update_backend)" = systemd ] || return 0
+  systemctl is-enabled --quiet awg-easy-3-update.timer || return 0
+  if grep -Fxq 'OnUnitActiveSec=1d' "$AWG_EASY_UPDATE_TIMER" \
+    && systemctl is-active --quiet awg-easy-3-update.timer \
+    && systemctl show -p TimersMonotonic --value awg-easy-3-update.timer | grep -Fq 'OnUnitActiveUSec='; then
+    return 0
+  fi
+  awg_easy_auto_update_enable_systemd refresh
 }
 
 awg_easy_run_stable_update() {
@@ -386,6 +392,7 @@ awg_easy_run_stable_update() {
   trap awg_easy_update_on_exit 0
   trap 'exit 1' HUP INT TERM
   if [ "$AWG_EASY_UPDATE_MAIN" = true ] && { [ -e "$project_dir/.update/intent" ] || [ -L "$project_dir/.update/intent" ]; }; then
+    awg_easy_refresh_update_schedule || printf 'Warning: daily update schedule refresh failed.\n' >&2
     awg_easy_main_update_resume
     return
   fi
@@ -412,6 +419,8 @@ awg_easy_run_stable_update() {
       return 0
     fi
   fi
+
+  awg_easy_refresh_update_schedule || printf 'Warning: daily update schedule refresh failed.\n' >&2
 
   # The updater shipped with v0.1.6 replaces the panel only. Its next
   # scheduled invocation uses this manager and can finish host provisioning,
