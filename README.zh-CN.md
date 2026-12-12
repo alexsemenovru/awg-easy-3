@@ -41,7 +41,15 @@ Windows 和 Android 推荐使用 **AmneziaWG 3.1**。安装程序会显示面板
 
 在主节点面板中选择**添加[单元](#主节点与单元)**并复制一次性邀请码。常规安装会自动启用主节点。
 
-在另一台 Linux VPS 的项目目录中运行 `sudo ./install.sh --slave INVITATION_CODE`。安装程序会自动拉取镜像。也可以运行 `sudo ./install.sh --slave`，按提示隐藏输入邀请码。请在提供商的防火墙中放行安装程序显示的端口。
+通过 SSH 连接到另一台 Linux VPS。如果尚未安装 Git，请先使用系统包管理器安装，然后运行以下命令。
+
+```bash
+git clone https://github.com/alexsemenovru/awg-easy-3.git
+cd awg-easy-3
+sudo ./install.sh --slave
+```
+
+按提示输入邀请码，输入内容不会显示在屏幕上。安装程序会自动拉取镜像，并列出需要在提供商防火墙中放行的端口。
 
 ### 将面板添加为应用
 

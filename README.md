@@ -41,7 +41,15 @@ Allow the selected UDP port in your provider's firewall, connect with the Home p
 
 Select **Add [Cell](#nodes-and-cells)** on the Main Node panel and copy the one-time invitation. A regular installation enables the Main Node automatically.
 
-On a separate Linux VPS, run `sudo ./install.sh --slave INVITATION_CODE` from the project directory. The installer downloads the image for you. To enter the code at a hidden prompt, run `sudo ./install.sh --slave`. Allow the ports printed by the installer in your provider's firewall.
+Connect to the separate Linux VPS over SSH. If Git is missing, install it with the system package manager, then run the following commands.
+
+```bash
+git clone https://github.com/alexsemenovru/awg-easy-3.git
+cd awg-easy-3
+sudo ./install.sh --slave
+```
+
+Enter the invitation code at the hidden prompt. The installer downloads the image for you. Allow the ports it prints in your provider's firewall.
 
 ### Add the panel as an app
 

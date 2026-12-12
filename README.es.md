@@ -41,7 +41,15 @@ Autorice el puerto UDP elegido en el firewall del proveedor, conéctese con el p
 
 En el panel del Nodo principal, pulse **Añadir [celda](#nodo-principal-y-celdas)** y copie el código de un solo uso. La instalación normal habilita automáticamente el Nodo principal.
 
-En otra VPS Linux, ejecute `sudo ./install.sh --slave CODIGO_DE_INVITACION` desde el directorio del proyecto. El instalador descarga la imagen. También puede ejecutar `sudo ./install.sh --slave` para introducir el código sin que se muestre en pantalla. Autorice en el firewall del proveedor los puertos que indique el instalador.
+Conéctese por SSH a la otra VPS Linux. Si Git aún no está instalado, instálelo con el gestor de paquetes del sistema y luego ejecute estos comandos.
+
+```bash
+git clone https://github.com/alexsemenovru/awg-easy-3.git
+cd awg-easy-3
+sudo ./install.sh --slave
+```
+
+Introduzca el código de invitación cuando se le solicite. El código no se muestra en pantalla. El instalador descarga la imagen e indica qué puertos autorizar en el firewall del proveedor.
 
 ### Añadir el panel como aplicación
 
