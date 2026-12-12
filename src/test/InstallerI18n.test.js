@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
@@ -11,6 +12,8 @@ const rows = require('../lib/InstallerMessages.json');
 const root = path.join(__dirname, '../..');
 const installerPath = path.join(root, 'install.sh').replaceAll('\\', '/');
 const installer = fs.readFileSync(installerPath, 'utf8').replaceAll('\r\n', '\n');
+const cellInstallerPath = path.join(root, 'install-cell.sh').replaceAll('\\', '/');
+const cellInstaller = fs.readFileSync(cellInstallerPath, 'utf8');
 const cli = fs.readFileSync(path.join(root, 'src/cli.js'), 'utf8');
 const shell = process.env.AWG_TEST_SHELL || (process.platform === 'win32' ? null : 'sh');
 const shellOptions = { skip: !shell && 'POSIX shell required' };
@@ -29,10 +32,12 @@ test('generated POSIX catalog is current and all installer literals have five tr
   const result = spawnSync(process.execPath, [path.join(root, 'scripts/build-installer-i18n.cjs'), '--check'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const keys = new Set(rows.map((row) => row[0]));
-  for (const match of installer.matchAll(/\b(?:message|die|info) (['"])(.*?)\1/g)) {
-    if (match[2].includes('$')) continue;
-    const key = match[2].replaceAll('\\n', '\n');
-    assert.ok(keys.has(key), `Missing translation: ${key}`);
+  for (const script of [installer, cellInstaller]) {
+    for (const match of script.matchAll(/\b(?:message|die|info) (['"])(.*?)\1/g)) {
+      if (match[2].includes('$')) continue;
+      const key = match[2].replaceAll('\\n', '\n');
+      assert.ok(keys.has(key), `Missing translation: ${key}`);
+    }
   }
 });
 
@@ -85,6 +90,33 @@ test('language selection accepts --lang ru, --lang -ru and AWG_LANG without opti
   const noValue = run(`exec sh ${quote(installerPath)} --lang`, { AWG_LANG: 'ru' });
   assert.equal(noValue.status, 1);
   assert.match(noValue.stderr, /Для --lang/);
+});
+
+test('the unified installer passes the selected language to the Cell installer in both invitation modes', shellOptions, (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'awg-cell-language-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(directory, 'install-cell.sh'), String.raw`#!/bin/sh
+[ "$#" -eq 0 ] || exit 91
+if IFS= read -r invitation; then
+  [ "$invitation" = synthetic-invitation ] || exit 92
+  printf 'invitation received\n'
+fi
+exec sh -c 'id() { printf "1000\n"; }; . "$0"' "$AWG_TEST_CELL_INSTALLER"
+`, { mode: 0o755 });
+  const dispatch = functionBody('if [ "$INSTALL_ACTION" = cell ]; then\n  ensure_tun', '\n[ ! -e .env.cells-cell ]');
+  const fixture = `\nSCRIPT_DIR=${quote(directory.replaceAll('\\', '/'))}\nensure_tun() { :; }\n`;
+  const driver = path.join(directory, 'dispatch.sh').replaceAll('\\', '/');
+  for (const language of languages) {
+    for (const invitation of ['', 'synthetic-invitation']) {
+      fs.writeFileSync(driver, `set -- --slave ${invitation} --lang ${language}\n${beforeRoot}${fixture}${dispatch}\n`);
+      const result = run(`. ${quote(driver)}`, {
+        AWG_LANG: language === 'en' ? 'ru' : 'en', AWG_TEST_CELL_INSTALLER: cellInstallerPath,
+      });
+      assert.equal(result.status, 1, result.stderr);
+      assert.equal(result.stdout, invitation ? 'invitation received\n' : '');
+      assert.equal(result.stderr, installerMessage(language, 'Error: ') + installerMessage(language, 'run as root') + '\n');
+    }
+  }
 });
 
 test('translated confirmations accept native answers and never remove on EOF or an invalid answer', shellOptions, () => {

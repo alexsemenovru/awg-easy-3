@@ -132,7 +132,7 @@ while [ "$#" -gt 0 ]; do
       message 'Usage: sudo ./install.sh [--host HOST] [--port UDP_PORT] [--panel-port TCP_PORT] [--lang en|ru|fa|es|zh-cn]\n'
       message '       sudo ./install.sh --uninstall\n'
       message '       sudo ./install.sh --reinstall [installation options]\n'
-      message '       sudo ./install.sh --slave [INVITATION]\n'
+      message '       sudo ./install.sh --slave [INVITATION] [--lang en|ru|fa|es|zh-cn]\n'
       message '       sudo ./install.sh --restore ARCHIVE KEY_FILE [installation options]\n'
       message '\nMissing runtime packages are installed with the system package manager.\n'
       message 'Without --port or AWG_PORT, UDP port 443 is tried before a random free UDP port from 20000 to 60000.\n'
@@ -450,6 +450,7 @@ if [ "$INSTALL_ACTION" = cell ]; then
   if [ -n "$AWG_EGRESS_IPV4_VALUE" ]; then
     export AWG_CELL_EGRESS_IPV4="$AWG_EGRESS_IPV4_VALUE"
   fi
+  export AWG_LANG="$AWG_LANG_VALUE"
   if [ -n "$CELL_INVITATION" ]; then
     printf '%s\n' "$CELL_INVITATION" | "$SCRIPT_DIR/install-cell.sh"
     exit

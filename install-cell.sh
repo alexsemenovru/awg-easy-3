@@ -1,12 +1,19 @@
 #!/bin/sh
 set -eu
 
-die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
-info() { printf '==> %s\n' "$*"; }
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+[ -r "$script_dir/lib/installer-i18n.sh" ] || {
+  printf 'Error: installer language support is missing; download the complete project.\n' >&2
+  exit 1
+}
+. "$script_dir/lib/installer-i18n.sh"
+AWG_LANG_VALUE=${AWG_LANG:-en}
+
+die() { message 'Error: ' >&2; message "$@" >&2; printf '\n' >&2; exit 1; }
+info() { printf '==> '; message "$@"; printf '\n'; }
 
 [ "$(id -u)" -eq 0 ] || die 'run as root'
 [ "$(uname -s)" = Linux ] || die 'Cell requires Linux'
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$script_dir"
 [ -r "$script_dir/lib/owned-rp-filter.sh" ] || die 'owned interface sysctl helper is missing'
 # shellcheck disable=SC1091
@@ -77,11 +84,11 @@ if [ ! -e "$env_file" ]; then
   [ "${#image_hash}" -eq 64 ] || die 'invalid Cell image ID length'
   case "$image_hash" in *[!0-9a-f]*) die 'invalid Cell image ID' ;; esac
   for name in awgcellb0 awgcellc0 awgcellu0; do
-    ip link show dev "$name" >/dev/null 2>&1 && die "interface $name is in use"
+    ip link show dev "$name" >/dev/null 2>&1 && die 'interface %s is in use' "$name"
   done
   for table in awg_easy_3_bootstrap awg_easy_3_bootstrap_guard \
     awg_easy_3_control awg_easy_3_control_guard awg_easy_3 awg_easy_3_cell_guard; do
-    nft list table inet "$table" >/dev/null 2>&1 && die "nftables table $table is in use"
+    nft list table inet "$table" >/dev/null 2>&1 && die 'nftables table %s is in use' "$table"
   done
   wan_interface=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{
     for (i=1; i<=NF; i++) if ($i=="dev") { print $(i+1); exit }
@@ -142,7 +149,7 @@ awg_discovery_reserve_port "$env_file" AWG_CELL_DHT_PORT \
 
 if [ ! -e cell-data/connection.json ] && [ ! -e cell-data/invitation ]; then
   if [ -t 0 ]; then
-    printf 'Paste the one-time Cell invitation code: ' >&2
+    message 'Paste the one-time Cell invitation code: ' >&2
     old_tty=$(stty -g) || die 'cannot protect terminal input'
     trap 'stty "$old_tty" 2>/dev/null || true' EXIT HUP INT TERM
     stty -echo || die 'cannot hide terminal input'
@@ -196,7 +203,7 @@ if [ -n "$(ip -6 route show default dev "$cell_wan")" ] &&
   trap - EXIT HUP INT TERM
   sysctl -p "$ipv6_file" >/dev/null || die 'cannot enable Cell IPv6 forwarding'
 fi
-info 'Starting the headless Cell; the invitation is never printed'
+info 'Starting the Cell service'
 awg_easy_install_selinux_socket_watch || die 'cannot install the AWG UAPI SELinux permission'
 [ -r "$script_dir/lib/firewalld.sh" ] || die 'firewalld compatibility helper is missing'
 . "$script_dir/lib/firewalld.sh"
@@ -206,7 +213,7 @@ awg_easy_configure_firewalld "$cell_wan" \
 awg_easy_configure_technical_firewalld "$cell_wan" \
   "$(sed -n 's/^AWG_CELL_DHT_PORT=//p' "$env_file")" \
   || die 'cannot configure firewalld for the technical relay'
-compose up -d cell || die 'Cell service did not start; private state was preserved'
+compose up -d cell || die 'Cell service did not start. Private state was preserved.'
 attempt=0
 while [ "$attempt" -lt 120 ]; do
   if docker inspect -f '{{.State.Running}}' network-relay 2>/dev/null | grep -qx true; then
@@ -215,10 +222,10 @@ while [ "$attempt" -lt 120 ]; do
       *'"registration":"registered"'*'"userConfigured":true'*)
         . "$script_dir/lib/cell-maintenance.sh"
         awg_cell_install_maintenance || die 'cannot install the root maintenance supervisor'
-        info 'Cell registered; awaiting or applying signed settings from the Main Node'
-        printf 'Allow inbound UDP %s in the provider firewall for future clients.\n' \
+        info 'Cell registered. Waiting for or applying signed settings from the Main Node.'
+        message 'Allow inbound UDP %s in the provider firewall for future clients.\n' \
           "$(sed -n 's/^AWG_CELL_USER_PORT=//p' "$env_file")"
-        printf 'Allow inbound UDP/TCP %s for discovery and technical AWG relay in the provider firewall.\n' \
+        message 'Allow inbound UDP/TCP %s for discovery and technical AWG relay in the provider firewall.\n' \
           "$(sed -n 's/^AWG_CELL_DHT_PORT=//p' "$env_file")"
         exit 0 ;;
     esac
@@ -226,4 +233,4 @@ while [ "$attempt" -lt 120 ]; do
   attempt=$((attempt + 1))
   sleep 1
 done
-die 'Cell did not become ready in time; state was preserved for diagnosis/resume'
+die 'Cell did not become ready in time. State was preserved for diagnosis and retry.'

@@ -227,13 +227,13 @@ awg_installer_format() {
         zh-cn) printf '%s' '       sudo ./install.sh --reinstall [安装选项]\n' ;;
         *) printf '%s' '       sudo ./install.sh --reinstall [installation options]\n' ;;
       esac ;;
-    '       sudo ./install.sh --slave [INVITATION]\n')
+    '       sudo ./install.sh --slave [INVITATION] [--lang en|ru|fa|es|zh-cn]\n')
       case "${AWG_LANG_VALUE:-en}" in
-        ru) printf '%s' '       sudo ./install.sh --slave [КОД_ПРИГЛАШЕНИЯ]\n' ;;
-        fa) printf '%s' '       sudo ./install.sh --slave [کد_دعوت]\n' ;;
-        es) printf '%s' '       sudo ./install.sh --slave [CODIGO_DE_INVITACION]\n' ;;
-        zh-cn) printf '%s' '       sudo ./install.sh --slave [邀请码]\n' ;;
-        *) printf '%s' '       sudo ./install.sh --slave [INVITATION]\n' ;;
+        ru) printf '%s' '       sudo ./install.sh --slave [КОД_ПРИГЛАШЕНИЯ] [--lang en|ru|fa|es|zh-cn]\n' ;;
+        fa) printf '%s' '       sudo ./install.sh --slave [کد_دعوت] [--lang en|ru|fa|es|zh-cn]\n' ;;
+        es) printf '%s' '       sudo ./install.sh --slave [CODIGO_DE_INVITACION] [--lang en|ru|fa|es|zh-cn]\n' ;;
+        zh-cn) printf '%s' '       sudo ./install.sh --slave [邀请码] [--lang en|ru|fa|es|zh-cn]\n' ;;
+        *) printf '%s' '       sudo ./install.sh --slave [INVITATION] [--lang en|ru|fa|es|zh-cn]\n' ;;
       esac ;;
     '       sudo ./install.sh --restore ARCHIVE KEY_FILE [installation options]\n')
       case "${AWG_LANG_VALUE:-en}" in
@@ -1394,6 +1394,542 @@ awg_installer_format() {
         es) printf '%s' 'El enlace del primer perfil no está disponible. Para reintentar, ejecuta sudo awg-easy-3 first-profile.\n' ;;
         zh-cn) printf '%s' '首个配置链接不可用。若要重试，请运行 sudo awg-easy-3 first-profile。\n' ;;
         *) printf '%s' 'First profile link unavailable. To retry, run sudo awg-easy-3 first-profile.\n' ;;
+      esac ;;
+    'run as root')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Запустите установщик от имени root' ;;
+        fa) printf '%s' 'نصب‌کننده را با دسترسی root اجرا کنید' ;;
+        es) printf '%s' 'Ejecute el instalador como root' ;;
+        zh-cn) printf '%s' '请以 root 身份运行安装程序' ;;
+        *) printf '%s' 'run as root' ;;
+      esac ;;
+    'Cell requires Linux')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Для Ячейки требуется Linux' ;;
+        fa) printf '%s' 'سلول به لینوکس نیاز دارد' ;;
+        es) printf '%s' 'La Celda requiere Linux' ;;
+        zh-cn) printf '%s' '单元需要 Linux' ;;
+        *) printf '%s' 'Cell requires Linux' ;;
+      esac ;;
+    'owned interface sysctl helper is missing')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не найден скрипт настройки sysctl для интерфейсов AWG-Easy 3' ;;
+        fa) printf '%s' 'اسکریپت تنظیم sysctl برای رابط‌های AWG-Easy 3 پیدا نشد' ;;
+        es) printf '%s' 'Falta el script de configuración de sysctl para las interfaces de AWG-Easy 3' ;;
+        zh-cn) printf '%s' '缺少 AWG-Easy 3 接口的 sysctl 配置脚本' ;;
+        *) printf '%s' 'owned interface sysctl helper is missing' ;;
+      esac ;;
+    'Cell compose file is missing')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не найден файл Docker Compose для Ячейки' ;;
+        fa) printf '%s' 'فایل Docker Compose سلول پیدا نشد' ;;
+        es) printf '%s' 'Falta el archivo Docker Compose de la Celda' ;;
+        zh-cn) printf '%s' '缺少单元的 Docker Compose 文件' ;;
+        *) printf '%s' 'Cell compose file is missing' ;;
+      esac ;;
+    'do not install a Cell over an existing Main panel')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Установите Ячейку на сервере без действующей панели Основного узла' ;;
+        fa) printf '%s' 'سلول را روی سروری نصب کنید که پنل گره اصلی روی آن فعال نباشد' ;;
+        es) printf '%s' 'Instale la Celda en un servidor sin un panel de Nodo principal existente' ;;
+        zh-cn) printf '%s' '请在未部署主节点面板的服务器上安装单元' ;;
+        *) printf '%s' 'do not install a Cell over an existing Main panel' ;;
+      esac ;;
+    'Docker Compose v2 is required')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Требуется Docker Compose v2' ;;
+        fa) printf '%s' 'Docker Compose v2 لازم است' ;;
+        es) printf '%s' 'Se requiere Docker Compose v2' ;;
+        zh-cn) printf '%s' '需要 Docker Compose v2' ;;
+        *) printf '%s' 'Docker Compose v2 is required' ;;
+      esac ;;
+    'iproute2 and nftables are required')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Требуются iproute2 и nftables' ;;
+        fa) printf '%s' 'iproute2 و nftables لازم‌اند' ;;
+        es) printf '%s' 'Se requieren iproute2 y nftables' ;;
+        zh-cn) printf '%s' '需要 iproute2 和 nftables' ;;
+        *) printf '%s' 'iproute2 and nftables are required' ;;
+      esac ;;
+    'unsafe Cell state symlink')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Каталог состояния Ячейки не должен быть символической ссылкой' ;;
+        fa) printf '%s' 'پوشهٔ وضعیت سلول نباید پیوند نمادین باشد' ;;
+        es) printf '%s' 'El directorio de estado de la Celda no puede ser un enlace simbólico' ;;
+        zh-cn) printf '%s' '单元状态目录不能是符号链接' ;;
+        *) printf '%s' 'unsafe Cell state symlink' ;;
+      esac ;;
+    'unsafe Cell installation record symlink')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Файл параметров установки Ячейки не должен быть символической ссылкой' ;;
+        fa) printf '%s' 'فایل مشخصات نصب سلول نباید پیوند نمادین باشد' ;;
+        es) printf '%s' 'El archivo de instalación de la Celda no puede ser un enlace simbólico' ;;
+        zh-cn) printf '%s' '单元安装记录不能是符号链接' ;;
+        *) printf '%s' 'unsafe Cell installation record symlink' ;;
+      esac ;;
+    'an AWG-Easy Main panel already exists on this host')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'На этом сервере уже установлена панель Основного узла AWG-Easy 3' ;;
+        fa) printf '%s' 'پنل گره اصلی AWG-Easy 3 از قبل روی این سرور نصب شده است' ;;
+        es) printf '%s' 'Ya hay un panel de Nodo principal AWG-Easy 3 en este servidor' ;;
+        zh-cn) printf '%s' '此服务器上已安装 AWG-Easy 3 主节点面板' ;;
+        *) printf '%s' 'an AWG-Easy Main panel already exists on this host' ;;
+      esac ;;
+    'legacy Cell container exists; inspect and migrate it before installation')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Обнаружен контейнер старой версии Ячейки. Проверьте и перенесите его перед установкой' ;;
+        fa) printf '%s' 'کانتینر نسخهٔ قدیمی سلول پیدا شد. پیش از نصب آن را بررسی و منتقل کنید' ;;
+        es) printf '%s' 'Se encontró un contenedor de una versión anterior de la Celda. Revíselo y mígrelo antes de instalar' ;;
+        zh-cn) printf '%s' '检测到旧版单元容器。请先检查并迁移该容器' ;;
+        *) printf '%s' 'legacy Cell container exists; inspect and migrate it before installation' ;;
+      esac ;;
+    'cannot detect a public Cell endpoint; set AWG_CELL_ENDPOINT to the VPS public IP or DNS name')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось определить публичный адрес Ячейки. Укажите публичный IP VPS или доменное имя в AWG_CELL_ENDPOINT' ;;
+        fa) printf '%s' 'نشانی عمومی سلول شناسایی نشد. IP عمومی VPS یا نام دامنه را در AWG_CELL_ENDPOINT تنظیم کنید' ;;
+        es) printf '%s' 'No se detectó una dirección pública para la Celda. Indique la IP pública de la VPS o un dominio en AWG_CELL_ENDPOINT' ;;
+        zh-cn) printf '%s' '无法检测单元的公网地址。请将 AWG_CELL_ENDPOINT 设为 VPS 的公网 IP 或域名' ;;
+        *) printf '%s' 'cannot detect a public Cell endpoint; set AWG_CELL_ENDPOINT to the VPS public IP or DNS name' ;;
+      esac ;;
+    'unsafe Cell endpoint')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимый адрес Ячейки' ;;
+        fa) printf '%s' 'نشانی سلول نامعتبر است' ;;
+        es) printf '%s' 'Dirección de la Celda no válida' ;;
+        zh-cn) printf '%s' '单元地址无效' ;;
+        *) printf '%s' 'unsafe Cell endpoint' ;;
+      esac ;;
+    'Cell endpoint is too long')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Адрес Ячейки слишком длинный' ;;
+        fa) printf '%s' 'نشانی سلول بیش از حد طولانی است' ;;
+        es) printf '%s' 'La dirección de la Celda es demasiado larga' ;;
+        zh-cn) printf '%s' '单元地址过长' ;;
+        *) printf '%s' 'Cell endpoint is too long' ;;
+      esac ;;
+    'Cell state exists without an installation record; inspect it first')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Найдены данные Ячейки без файла параметров установки. Проверьте их перед продолжением' ;;
+        fa) printf '%s' 'داده‌های سلول بدون فایل مشخصات نصب پیدا شد. پیش از ادامه آن‌ها را بررسی کنید' ;;
+        es) printf '%s' 'Se encontraron datos de la Celda sin su archivo de instalación. Revíselos antes de continuar' ;;
+        zh-cn) printf '%s' '发现单元数据，但缺少安装记录。请先检查这些数据' ;;
+        *) printf '%s' 'Cell state exists without an installation record; inspect it first' ;;
+      esac ;;
+    'Cell container exists without an installation record')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Найден контейнер Ячейки без файла параметров установки' ;;
+        fa) printf '%s' 'کانتینر سلول بدون فایل مشخصات نصب پیدا شد' ;;
+        es) printf '%s' 'Se encontró un contenedor de Celda sin su archivo de instalación' ;;
+        zh-cn) printf '%s' '发现单元容器，但缺少安装记录' ;;
+        *) printf '%s' 'Cell container exists without an installation record' ;;
+      esac ;;
+    'Cell release version is unavailable')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось прочитать номер версии Ячейки' ;;
+        fa) printf '%s' 'خواندن شمارهٔ نسخهٔ سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo leer el número de versión de la Celda' ;;
+        zh-cn) printf '%s' '无法读取单元版本号' ;;
+        *) printf '%s' 'Cell release version is unavailable' ;;
+      esac ;;
+    'invalid Cell release version')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Некорректный номер версии Ячейки' ;;
+        fa) printf '%s' 'شمارهٔ نسخهٔ سلول نامعتبر است' ;;
+        es) printf '%s' 'Número de versión de la Celda no válido' ;;
+        zh-cn) printf '%s' '单元版本号无效' ;;
+        *) printf '%s' 'invalid Cell release version' ;;
+      esac ;;
+    'cannot download the Cell release image')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось скачать образ релиза Ячейки' ;;
+        fa) printf '%s' 'دریافت ایمیج انتشار سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo descargar la imagen de la versión de la Celda' ;;
+        zh-cn) printf '%s' '无法下载单元的发行镜像' ;;
+        *) printf '%s' 'cannot download the Cell release image' ;;
+      esac ;;
+    'unsafe Cell image reference')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимая ссылка на образ Ячейки' ;;
+        fa) printf '%s' 'ارجاع به ایمیج سلول نامعتبر است' ;;
+        es) printf '%s' 'Referencia a la imagen de la Celda no válida' ;;
+        zh-cn) printf '%s' '单元镜像引用无效' ;;
+        *) printf '%s' 'unsafe Cell image reference' ;;
+      esac ;;
+    'Cell image is not available locally; pull or load the tested image first')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Образ Ячейки отсутствует локально. Сначала скачайте или загрузите проверенный образ' ;;
+        fa) printf '%s' 'ایمیج سلول روی سرور موجود نیست. ابتدا ایمیج آزموده‌شده را دریافت یا بارگذاری کنید' ;;
+        es) printf '%s' 'La imagen de la Celda no está disponible localmente. Descargue o cargue primero la imagen probada' ;;
+        zh-cn) printf '%s' '本地没有单元镜像。请先拉取或加载已测试的镜像' ;;
+        *) printf '%s' 'Cell image is not available locally; pull or load the tested image first' ;;
+      esac ;;
+    'image does not contain the Cell service')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'В образе отсутствует служба Ячейки' ;;
+        fa) printf '%s' 'سرویس سلول در ایمیج موجود نیست' ;;
+        es) printf '%s' 'La imagen no contiene el servicio de la Celda' ;;
+        zh-cn) printf '%s' '镜像不包含单元服务' ;;
+        *) printf '%s' 'image does not contain the Cell service' ;;
+      esac ;;
+    'image does not contain the neutral Cell entrypoint')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'В образе отсутствует точка запуска службы Ячейки' ;;
+        fa) printf '%s' 'نقطهٔ ورود سرویس سلول در ایمیج موجود نیست' ;;
+        es) printf '%s' 'La imagen no contiene el punto de entrada del servicio de la Celda' ;;
+        zh-cn) printf '%s' '镜像缺少单元服务的入口程序' ;;
+        *) printf '%s' 'image does not contain the neutral Cell entrypoint' ;;
+      esac ;;
+    'image does not contain automatic Cell user bootstrap')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'В образе отсутствует автоматическая настройка AWG-интерфейса для клиентских подключений к Ячейке' ;;
+        fa) printf '%s' 'ایمیج فاقد راه‌اندازی خودکار رابط AWG کاربران سلول است' ;;
+        es) printf '%s' 'La imagen no incluye la configuración automática de la interfaz AWG de usuarios de la Celda' ;;
+        zh-cn) printf '%s' '镜像缺少单元用户 AWG 接口的自动配置功能' ;;
+        *) printf '%s' 'image does not contain automatic Cell user bootstrap' ;;
+      esac ;;
+    'cannot pin Cell image')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось закрепить образ Ячейки по идентификатору' ;;
+        fa) printf '%s' 'تثبیت ایمیج سلول با شناسهٔ آن ممکن نبود' ;;
+        es) printf '%s' 'No se pudo fijar la imagen de la Celda por su identificador' ;;
+        zh-cn) printf '%s' '无法按标识符锁定单元镜像' ;;
+        *) printf '%s' 'cannot pin Cell image' ;;
+      esac ;;
+    'invalid Cell image ID')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимый идентификатор образа Ячейки' ;;
+        fa) printf '%s' 'شناسهٔ ایمیج سلول نامعتبر است' ;;
+        es) printf '%s' 'Identificador de imagen de la Celda no válido' ;;
+        zh-cn) printf '%s' '单元镜像标识符无效' ;;
+        *) printf '%s' 'invalid Cell image ID' ;;
+      esac ;;
+    'invalid Cell image ID length')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимая длина идентификатора образа Ячейки' ;;
+        fa) printf '%s' 'طول شناسهٔ ایمیج سلول نامعتبر است' ;;
+        es) printf '%s' 'Longitud no válida del identificador de imagen de la Celda' ;;
+        zh-cn) printf '%s' '单元镜像标识符长度无效' ;;
+        *) printf '%s' 'invalid Cell image ID length' ;;
+      esac ;;
+    'interface %s is in use')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Интерфейс %s уже используется' ;;
+        fa) printf '%s' 'رابط %s از قبل در حال استفاده است' ;;
+        es) printf '%s' 'La interfaz %s ya está en uso' ;;
+        zh-cn) printf '%s' '接口 %s 已被占用' ;;
+        *) printf '%s' 'interface %s is in use' ;;
+      esac ;;
+    'nftables table %s is in use')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Таблица nftables %s уже используется' ;;
+        fa) printf '%s' 'جدول nftables با نام %s از قبل در حال استفاده است' ;;
+        es) printf '%s' 'La tabla nftables %s ya está en uso' ;;
+        zh-cn) printf '%s' 'nftables 表 %s 已被占用' ;;
+        *) printf '%s' 'nftables table %s is in use' ;;
+      esac ;;
+    'cannot detect a safe WAN interface')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось определить подходящий WAN-интерфейс' ;;
+        fa) printf '%s' 'رابط WAN مناسب شناسایی نشد' ;;
+        es) printf '%s' 'No se pudo detectar una interfaz WAN adecuada' ;;
+        zh-cn) printf '%s' '无法检测到合适的 WAN 接口' ;;
+        *) printf '%s' 'cannot detect a safe WAN interface' ;;
+      esac ;;
+    'WAN interface name is too long')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Имя WAN-интерфейса слишком длинное' ;;
+        fa) printf '%s' 'نام رابط WAN بیش از حد طولانی است' ;;
+        es) printf '%s' 'El nombre de la interfaz WAN es demasiado largo' ;;
+        zh-cn) printf '%s' 'WAN 接口名称过长' ;;
+        *) printf '%s' 'WAN interface name is too long' ;;
+      esac ;;
+    'WAN interface is not suitable for Cell traffic')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'WAN-интерфейс не подходит для трафика Ячейки' ;;
+        fa) printf '%s' 'رابط WAN برای ترافیک سلول مناسب نیست' ;;
+        es) printf '%s' 'La interfaz WAN no es adecuada para el tráfico de la Celda' ;;
+        zh-cn) printf '%s' '此 WAN 接口不适合承载单元流量' ;;
+        *) printf '%s' 'WAN interface is not suitable for Cell traffic' ;;
+      esac ;;
+    'cannot inspect UDP listeners')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось проверить занятые UDP-порты' ;;
+        fa) printf '%s' 'بررسی درگاه‌های UDP در حال شنود ممکن نبود' ;;
+        es) printf '%s' 'No se pudieron comprobar los puertos UDP en escucha' ;;
+        zh-cn) printf '%s' '无法检查正在监听的 UDP 端口' ;;
+        *) printf '%s' 'cannot inspect UDP listeners' ;;
+      esac ;;
+    'no free Cell UDP port')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не найден свободный UDP-порт для Ячейки' ;;
+        fa) printf '%s' 'درگاه UDP آزادی برای سلول پیدا نشد' ;;
+        es) printf '%s' 'No se encontró un puerto UDP libre para la Celda' ;;
+        zh-cn) printf '%s' '未找到可供单元使用的空闲 UDP 端口' ;;
+        *) printf '%s' 'no free Cell UDP port' ;;
+      esac ;;
+    'cannot create installation record')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось создать файл параметров установки' ;;
+        fa) printf '%s' 'ایجاد فایل مشخصات نصب ممکن نبود' ;;
+        es) printf '%s' 'No se pudo crear el archivo de instalación' ;;
+        zh-cn) printf '%s' '无法创建安装记录' ;;
+        *) printf '%s' 'cannot create installation record' ;;
+      esac ;;
+    'Cell installation record was created concurrently')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Другой процесс уже создал файл параметров установки Ячейки' ;;
+        fa) printf '%s' 'فرایند دیگری فایل مشخصات نصب سلول را ایجاد کرده است' ;;
+        es) printf '%s' 'Otro proceso ya creó el archivo de instalación de la Celda' ;;
+        zh-cn) printf '%s' '另一个进程已创建单元安装记录' ;;
+        *) printf '%s' 'Cell installation record was created concurrently' ;;
+      esac ;;
+    'Cell installation record must be root-owned, private and unlinked')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Файл параметров установки Ячейки должен принадлежать root, иметь права 0600 и не иметь дополнительных жёстких ссылок' ;;
+        fa) printf '%s' 'فایل مشخصات نصب سلول باید متعلق به root باشد، مجوز 0600 داشته باشد و پیوند سخت دیگری نداشته باشد' ;;
+        es) printf '%s' 'El archivo de instalación de la Celda debe pertenecer a root, tener permisos 0600 y carecer de enlaces duros adicionales' ;;
+        zh-cn) printf '%s' '单元安装记录必须归 root 所有、权限为 0600，且不得有额外的硬链接' ;;
+        *) printf '%s' 'Cell installation record must be root-owned, private and unlinked' ;;
+      esac ;;
+    'Cell state directory is missing')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не найден каталог состояния Ячейки' ;;
+        fa) printf '%s' 'پوشهٔ وضعیت سلول پیدا نشد' ;;
+        es) printf '%s' 'Falta el directorio de estado de la Celda' ;;
+        zh-cn) printf '%s' '缺少单元状态目录' ;;
+        *) printf '%s' 'Cell state directory is missing' ;;
+      esac ;;
+    'cannot update Cell installation record')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось обновить файл параметров установки Ячейки' ;;
+        fa) printf '%s' 'به‌روزرسانی فایل مشخصات نصب سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo actualizar el archivo de instalación de la Celda' ;;
+        zh-cn) printf '%s' '无法更新单元安装记录' ;;
+        *) printf '%s' 'cannot update Cell installation record' ;;
+      esac ;;
+    'discovery port helper is missing')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не найден скрипт выбора порта обнаружения' ;;
+        fa) printf '%s' 'اسکریپت انتخاب درگاه کشف پیدا نشد' ;;
+        es) printf '%s' 'Falta el script de selección del puerto de descubrimiento' ;;
+        zh-cn) printf '%s' '缺少用于选择发现端口的脚本' ;;
+        *) printf '%s' 'discovery port helper is missing' ;;
+      esac ;;
+    'cannot reserve discovery UDP port')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось зарезервировать UDP-порт обнаружения' ;;
+        fa) printf '%s' 'رزرو درگاه UDP برای کشف ممکن نبود' ;;
+        es) printf '%s' 'No se pudo reservar el puerto UDP de descubrimiento' ;;
+        zh-cn) printf '%s' '无法预留发现服务的 UDP 端口' ;;
+        *) printf '%s' 'cannot reserve discovery UDP port' ;;
+      esac ;;
+    'Paste the one-time Cell invitation code: ')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Введите одноразовый код приглашения Ячейки: ' ;;
+        fa) printf '%s' 'کد دعوت یک‌بارمصرف سلول را وارد کنید: ' ;;
+        es) printf '%s' 'Introduzca el código de invitación de un solo uso de la Celda: ' ;;
+        zh-cn) printf '%s' '请输入单元的一次性邀请码：' ;;
+        *) printf '%s' 'Paste the one-time Cell invitation code: ' ;;
+      esac ;;
+    'cannot protect terminal input')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось получить настройки терминала для скрытого ввода' ;;
+        fa) printf '%s' 'خواندن تنظیمات ترمینال برای ورود پنهان ممکن نبود' ;;
+        es) printf '%s' 'No se pudo leer la configuración del terminal para ocultar la entrada' ;;
+        zh-cn) printf '%s' '无法读取终端设置以隐藏输入' ;;
+        *) printf '%s' 'cannot protect terminal input' ;;
+      esac ;;
+    'cannot hide terminal input')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось скрыть ввод в терминале' ;;
+        fa) printf '%s' 'پنهان کردن ورودی ترمینال ممکن نبود' ;;
+        es) printf '%s' 'No se pudo ocultar la entrada del terminal' ;;
+        zh-cn) printf '%s' '无法隐藏终端输入' ;;
+        *) printf '%s' 'cannot hide terminal input' ;;
+      esac ;;
+    'Cell invitation was not supplied')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Код приглашения Ячейки не введён' ;;
+        fa) printf '%s' 'کد دعوت سلول وارد نشد' ;;
+        es) printf '%s' 'No se proporcionó el código de invitación de la Celda' ;;
+        zh-cn) printf '%s' '未输入单元邀请码' ;;
+        *) printf '%s' 'Cell invitation was not supplied' ;;
+      esac ;;
+    'cannot restore terminal input')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось восстановить настройки ввода терминала' ;;
+        fa) printf '%s' 'بازنشانی تنظیمات ورودی ترمینال ممکن نبود' ;;
+        es) printf '%s' 'No se pudo restaurar la configuración de entrada del terminal' ;;
+        zh-cn) printf '%s' '无法恢复终端输入设置' ;;
+        *) printf '%s' 'cannot restore terminal input' ;;
+      esac ;;
+    'invalid Cell invitation length')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Недопустимая длина кода приглашения Ячейки' ;;
+        fa) printf '%s' 'طول کد دعوت سلول نامعتبر است' ;;
+        es) printf '%s' 'Longitud no válida del código de invitación de la Celda' ;;
+        zh-cn) printf '%s' '单元邀请码长度无效' ;;
+        *) printf '%s' 'invalid Cell invitation length' ;;
+      esac ;;
+    'invalid Cell invitation characters')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'В коде приглашения Ячейки есть недопустимые символы' ;;
+        fa) printf '%s' 'کد دعوت سلول دارای نویسه‌های نامعتبر است' ;;
+        es) printf '%s' 'El código de invitación de la Celda contiene caracteres no válidos' ;;
+        zh-cn) printf '%s' '单元邀请码包含无效字符' ;;
+        *) printf '%s' 'invalid Cell invitation characters' ;;
+      esac ;;
+    'cannot prepare Cell invitation')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось подготовить файл приглашения Ячейки' ;;
+        fa) printf '%s' 'آماده‌سازی فایل دعوت سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo preparar el archivo de invitación de la Celda' ;;
+        zh-cn) printf '%s' '无法准备单元邀请文件' ;;
+        *) printf '%s' 'cannot prepare Cell invitation' ;;
+      esac ;;
+    'Cell invitation already exists')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Код приглашения Ячейки уже сохранён' ;;
+        fa) printf '%s' 'کد دعوت سلول از قبل ذخیره شده است' ;;
+        es) printf '%s' 'El código de invitación de la Celda ya está guardado' ;;
+        zh-cn) printf '%s' '单元邀请码已保存' ;;
+        *) printf '%s' 'Cell invitation already exists' ;;
+      esac ;;
+    'Cell compose configuration is invalid')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Некорректная конфигурация Docker Compose для Ячейки' ;;
+        fa) printf '%s' 'پیکربندی Docker Compose سلول نامعتبر است' ;;
+        es) printf '%s' 'Configuración de Docker Compose de la Celda no válida' ;;
+        zh-cn) printf '%s' '单元的 Docker Compose 配置无效' ;;
+        *) printf '%s' 'Cell compose configuration is invalid' ;;
+      esac ;;
+    'Cell removal has begun; use a fresh installation directory for a new Cell')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Удаление Ячейки уже началось. Для новой Ячейки используйте новый каталог установки' ;;
+        fa) printf '%s' 'حذف سلول آغاز شده است. برای سلول جدید از پوشهٔ نصب تازه استفاده کنید' ;;
+        es) printf '%s' 'La eliminación de la Celda ya empezó. Use un directorio de instalación nuevo para otra Celda' ;;
+        zh-cn) printf '%s' '单元已开始移除。请在新目录中安装新单元' ;;
+        *) printf '%s' 'Cell removal has begun; use a fresh installation directory for a new Cell' ;;
+      esac ;;
+    'cannot reserve loose rp_filter for Cell-owned AWG interfaces')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось настроить мягкую проверку rp_filter для AWG-интерфейсов Ячейки' ;;
+        fa) printf '%s' 'تنظیم حالت منعطف rp_filter برای رابط‌های AWG سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo configurar rp_filter en modo flexible para las interfaces AWG de la Celda' ;;
+        zh-cn) printf '%s' '无法为单元的 AWG 接口配置宽松模式的 rp_filter' ;;
+        *) printf '%s' 'cannot reserve loose rp_filter for Cell-owned AWG interfaces' ;;
+      esac ;;
+    'cannot prepare Cell IPv6 forwarding')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось подготовить настройки пересылки IPv6 для Ячейки' ;;
+        fa) printf '%s' 'آماده‌سازی تنظیمات هدایت IPv6 سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo preparar el reenvío IPv6 de la Celda' ;;
+        zh-cn) printf '%s' '无法准备单元的 IPv6 转发设置' ;;
+        *) printf '%s' 'cannot prepare Cell IPv6 forwarding' ;;
+      esac ;;
+    'existing Cell IPv6 forwarding settings differ')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Существующие настройки пересылки IPv6 Ячейки отличаются от ожидаемых' ;;
+        fa) printf '%s' 'تنظیمات فعلی هدایت IPv6 سلول با مقادیر مورد انتظار متفاوت است' ;;
+        es) printf '%s' 'La configuración existente de reenvío IPv6 de la Celda difiere de la esperada' ;;
+        zh-cn) printf '%s' '单元现有的 IPv6 转发设置与预期不符' ;;
+        *) printf '%s' 'existing Cell IPv6 forwarding settings differ' ;;
+      esac ;;
+    'cannot save Cell IPv6 forwarding')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось сохранить настройки пересылки IPv6 Ячейки' ;;
+        fa) printf '%s' 'ذخیرهٔ تنظیمات هدایت IPv6 سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo guardar la configuración de reenvío IPv6 de la Celda' ;;
+        zh-cn) printf '%s' '无法保存单元的 IPv6 转发设置' ;;
+        *) printf '%s' 'cannot save Cell IPv6 forwarding' ;;
+      esac ;;
+    'cannot enable Cell IPv6 forwarding')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось включить пересылку IPv6 на Ячейке' ;;
+        fa) printf '%s' 'فعال کردن هدایت IPv6 در سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo activar el reenvío IPv6 de la Celda' ;;
+        zh-cn) printf '%s' '无法启用单元的 IPv6 转发' ;;
+        *) printf '%s' 'cannot enable Cell IPv6 forwarding' ;;
+      esac ;;
+    'Starting the Cell service')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Запуск службы Ячейки' ;;
+        fa) printf '%s' 'در حال راه‌اندازی سرویس سلول' ;;
+        es) printf '%s' 'Iniciando el servicio de la Celda' ;;
+        zh-cn) printf '%s' '正在启动单元服务' ;;
+        *) printf '%s' 'Starting the Cell service' ;;
+      esac ;;
+    'cannot install the AWG UAPI SELinux permission')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось настроить разрешение SELinux для AWG UAPI' ;;
+        fa) printf '%s' 'تنظیم مجوز SELinux برای AWG UAPI ممکن نبود' ;;
+        es) printf '%s' 'No se pudo configurar el permiso de SELinux para AWG UAPI' ;;
+        zh-cn) printf '%s' '无法配置 AWG UAPI 所需的 SELinux 权限' ;;
+        *) printf '%s' 'cannot install the AWG UAPI SELinux permission' ;;
+      esac ;;
+    'cannot configure firewalld for the reserved Cell interfaces')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось настроить firewalld для интерфейсов Ячейки' ;;
+        fa) printf '%s' 'پیکربندی firewalld برای رابط‌های رزروشدهٔ سلول ممکن نبود' ;;
+        es) printf '%s' 'No se pudo configurar firewalld para las interfaces reservadas de la Celda' ;;
+        zh-cn) printf '%s' '无法为单元预留的接口配置 firewalld' ;;
+        *) printf '%s' 'cannot configure firewalld for the reserved Cell interfaces' ;;
+      esac ;;
+    'cannot configure firewalld for the technical relay')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось настроить firewalld для служебного ретранслятора' ;;
+        fa) printf '%s' 'پیکربندی firewalld برای رلهٔ فنی ممکن نبود' ;;
+        es) printf '%s' 'No se pudo configurar firewalld para el relé técnico' ;;
+        zh-cn) printf '%s' '无法为技术中继配置 firewalld' ;;
+        *) printf '%s' 'cannot configure firewalld for the technical relay' ;;
+      esac ;;
+    'Cell service did not start. Private state was preserved.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Служба Ячейки не запустилась. Данные Ячейки сохранены.' ;;
+        fa) printf '%s' 'سرویس سلول راه‌اندازی نشد. داده‌های خصوصی آن حفظ شدند.' ;;
+        es) printf '%s' 'El servicio de la Celda no se inició. Se conservaron los datos privados.' ;;
+        zh-cn) printf '%s' '单元服务未能启动。私有状态已保留。' ;;
+        *) printf '%s' 'Cell service did not start. Private state was preserved.' ;;
+      esac ;;
+    'cannot install the root maintenance supervisor')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Не удалось установить службу обслуживания Ячейки от имени root' ;;
+        fa) printf '%s' 'نصب سرویس نگه‌داری سلول با دسترسی root ممکن نبود' ;;
+        es) printf '%s' 'No se pudo instalar el servicio de mantenimiento de la Celda con permisos de root' ;;
+        zh-cn) printf '%s' '无法安装以 root 身份运行的单元维护服务' ;;
+        *) printf '%s' 'cannot install the root maintenance supervisor' ;;
+      esac ;;
+    'Cell registered. Waiting for or applying signed settings from the Main Node.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Ячейка зарегистрирована. Ожидание или применение подписанных настроек Основного узла.' ;;
+        fa) printf '%s' 'سلول ثبت شد. در انتظار تنظیمات امضاشدهٔ گره اصلی یا در حال اعمال آن‌هاست.' ;;
+        es) printf '%s' 'Celda registrada. Está esperando o aplicando los ajustes firmados del Nodo principal.' ;;
+        zh-cn) printf '%s' '单元已注册，正在等待或应用主节点签名的设置。' ;;
+        *) printf '%s' 'Cell registered. Waiting for or applying signed settings from the Main Node.' ;;
+      esac ;;
+    'Allow inbound UDP %s in the provider firewall for future clients.\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Разрешите входящий UDP-порт %s в firewall провайдера для подключения клиентов.\n' ;;
+        fa) printf '%s' 'برای اتصال کلاینت‌ها، درگاه ورودی UDP شمارهٔ %s را در دیوارهٔ آتش ارائه‌دهنده مجاز کنید.\n' ;;
+        es) printf '%s' 'Autorice el puerto UDP entrante %s en el firewall del proveedor para las conexiones de clientes.\n' ;;
+        zh-cn) printf '%s' '请在提供商的防火墙中放行入站 UDP 端口 %s，供客户端连接。\n' ;;
+        *) printf '%s' 'Allow inbound UDP %s in the provider firewall for future clients.\n' ;;
+      esac ;;
+    'Allow inbound UDP/TCP %s for discovery and technical AWG relay in the provider firewall.\n')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Разрешите входящий порт UDP/TCP %s в firewall провайдера для обнаружения и служебной ретрансляции AWG.\n' ;;
+        fa) printf '%s' 'درگاه ورودی UDP/TCP شمارهٔ %s را برای کشف و رلهٔ فنی AWG در دیوارهٔ آتش ارائه‌دهنده مجاز کنید.\n' ;;
+        es) printf '%s' 'Autorice el puerto UDP/TCP entrante %s en el firewall del proveedor para el descubrimiento y el relé técnico AWG.\n' ;;
+        zh-cn) printf '%s' '请在提供商的防火墙中放行入站 UDP/TCP 端口 %s，用于发现和 AWG 技术中继。\n' ;;
+        *) printf '%s' 'Allow inbound UDP/TCP %s for discovery and technical AWG relay in the provider firewall.\n' ;;
+      esac ;;
+    'Cell did not become ready in time. State was preserved for diagnosis and retry.')
+      case "${AWG_LANG_VALUE:-en}" in
+        ru) printf '%s' 'Ячейка не успела запуститься. Данные сохранены для диагностики и повторной попытки.' ;;
+        fa) printf '%s' 'سلول در زمان مقرر آماده نشد. داده‌ها برای عیب‌یابی و تلاش دوباره حفظ شدند.' ;;
+        es) printf '%s' 'La Celda no estuvo lista a tiempo. Se conservaron los datos para el diagnóstico y otro intento.' ;;
+        zh-cn) printf '%s' '单元未能在规定时间内就绪。状态已保留，便于诊断和重试。' ;;
+        *) printf '%s' 'Cell did not become ready in time. State was preserved for diagnosis and retry.' ;;
       esac ;;
     *) return 1 ;;
   esac
