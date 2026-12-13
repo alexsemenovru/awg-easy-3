@@ -36,8 +36,8 @@ const fixture = async (t) => {
       if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
     },
     session: async (token) => ({ authenticated: token === 'valid' }),
-    login: async (password) => {
-      calls.push(['login', password]);
+    login: async (password, code, context) => {
+      calls.push(['login', password, context.remoteAddress]);
       return { cookie: 'awg_easy_3_session=valid; HttpOnly' };
     },
     logout: () => ({ cookie: 'awg_easy_3_session=; Max-Age=0' }),
@@ -55,9 +55,9 @@ const fixture = async (t) => {
       calls.push(['issueCellInvitation']);
       return { code: 'private-invitation' };
     },
-    createBackup: async (token, proof) => {
+    createBackup: async (token, proof, context) => {
       if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
-      calls.push(['createBackup', proof]);
+      calls.push(['createBackup', proof, context.remoteAddress]);
       return { id: 'test-archive', archive: 'encrypted', recoveryKey: 'separate-key' };
     },
     createClient: async (token, input) => ({ client: { id: 'new', ...input }, vpnLink: 'vpn://share' }),
@@ -68,10 +68,22 @@ const fixture = async (t) => {
       ...(format === 'native-config' ? { downloadName: 'Honor_50.conf' } : {}),
       value: format === 'native-config' ? '[Interface]' : 'vpn://share',
     }),
-    changePassword: async () => ({ cookie: 'awg_easy_3_session=; Max-Age=0' }),
-    beginTotp: async (token, proof) => { calls.push(['beginTotp', token, proof]); return { secret: 'A'.repeat(32), qrSvg: '<svg/>' }; },
-    confirmTotp: async (token, password, code) => { calls.push(['confirmTotp', token, password, code]); return { cookie: 'awg_easy_3_session=; Max-Age=0' }; },
-    setAuthMode: async (token, mode, proof, next) => { calls.push(['setAuthMode', token, mode, proof, next]); return { cookie: 'awg_easy_3_session=; Max-Age=0' }; },
+    changePassword: async (token, old, next, code, context) => {
+      calls.push(['changePassword', token, old, next, code, context.remoteAddress]);
+      return { cookie: 'awg_easy_3_session=; Max-Age=0' };
+    },
+    beginTotp: async (token, proof, context) => {
+      calls.push(['beginTotp', token, proof, context.remoteAddress]);
+      return { secret: 'A'.repeat(32), qrSvg: '<svg/>' };
+    },
+    confirmTotp: async (token, password, code, context) => {
+      calls.push(['confirmTotp', token, password, code, context.remoteAddress]);
+      return { cookie: 'awg_easy_3_session=; Max-Age=0' };
+    },
+    setAuthMode: async (token, mode, proof, next, context) => {
+      calls.push(['setAuthMode', token, mode, proof, next, context.remoteAddress]);
+      return { cookie: 'awg_easy_3_session=; Max-Age=0' };
+    },
   };
   const server = new HttpServer({ api });
   const address = await server.listen({ host: '127.0.0.1', port: 0 });
@@ -81,14 +93,21 @@ const fixture = async (t) => {
 
 test('serves versioned session and client routes with security headers', async (t) => {
   const { calls, port } = await fixture(t);
-  const login = await request(port, 'POST', '/api/v1/session', { body: { password: 'secret' } });
+  const login = await request(port, 'POST', '/api/v1/session', {
+    body: { password: 'secret', remoteAddress: '192.0.2.9' },
+    headers: { 'X-Forwarded-For': '192.0.2.9', Forwarded: 'for=192.0.2.9' },
+  });
   assert.equal(login.status, 200);
   assert.match(login.headers['set-cookie'][0], /HttpOnly/);
   const clients = await request(port, 'GET', '/api/v1/clients', { cookie: 'awg_easy_3_session=valid' });
   assert.equal(clients.status, 200);
   assert.match(clients.headers['content-security-policy'], /frame-ancestors 'none'/);
+  const permissions = 'geolocation=(), microphone=(), camera=()';
+  assert.equal(clients.headers['permissions-policy'], permissions);
+  assert.equal((await request(port, 'GET', '/')).headers['permissions-policy'], permissions);
+  assert.equal((await request(port, 'GET', '/api/v1/missing')).headers['permissions-policy'], permissions);
   assert.deepEqual(JSON.parse(clients.body), [{ id: 'phone', name: 'Phone' }]);
-  assert.deepEqual(calls, [['login', 'secret'], ['list', 'valid']]);
+  assert.deepEqual(calls, [['login', 'secret', '127.0.0.1'], ['list', 'valid']]);
 });
 
 test('Cell status API is authenticated and never cached', async t => {
@@ -165,7 +184,7 @@ test('backup export is a same-origin authenticated POST, never a cacheable URL',
   assert.equal(saved.status, 201);
   assert.equal(saved.headers['cache-control'], 'no-store');
   assert.deepEqual(calls.filter(call => call[0] === 'createBackup'),
-    [['createBackup', { password: 'test', code: '123456' }]]);
+    [['createBackup', { password: 'test', code: '123456' }, '127.0.0.1']]);
 });
 
 test('routes authenticator enrollment and mode changes through authenticated same-origin APIs', async (t) => {
@@ -180,10 +199,14 @@ test('routes authenticator enrollment and mode changes through authenticated sam
   const mode = await request(port, 'PUT', '/api/v1/auth-mode', { cookie,
     body: { mode: 'totp', password: 'old', code: '987654' } });
   assert.equal(mode.status, 200);
+  const changed = await request(port, 'PUT', '/api/v1/password', { cookie,
+    body: { currentPassword: 'old', newPassword: 'new', code: '321654' } });
+  assert.equal(changed.status, 200);
   assert.deepEqual(calls, [
-    ['beginTotp', 'valid', { password: 'old' }],
-    ['confirmTotp', 'valid', 'old', '123456'],
-    ['setAuthMode', 'valid', 'totp', { password: 'old', code: '987654' }, undefined],
+    ['beginTotp', 'valid', { password: 'old' }, '127.0.0.1'],
+    ['confirmTotp', 'valid', 'old', '123456', '127.0.0.1'],
+    ['setAuthMode', 'valid', 'totp', { password: 'old', code: '987654' }, undefined, '127.0.0.1'],
+    ['changePassword', 'valid', 'old', 'new', '321654', '127.0.0.1'],
   ]);
   const rejected = await request(port, 'POST', '/api/v1/totp/setup', { cookie, body: { password: 'old' },
     headers: { Origin: 'http://attacker.example' } });

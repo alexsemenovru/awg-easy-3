@@ -67,4 +67,4 @@ const assertCurrentPanelPathRemains = (client, nextClient, remoteAddress) => {
   }
 };
 
-module.exports = { clientTraffic, changeClientTraffic, assertCurrentPanelPathRemains, trafficError };
+module.exports = { clientTraffic, changeClientTraffic, canonicalAddress, assertCurrentPanelPathRemains, trafficError };

@@ -1,6 +1,6 @@
 'use strict';
 
-const { clientTraffic } = require('./ClientTraffic');
+const { clientTraffic, canonicalAddress } = require('./ClientTraffic');
 const { transliterate } = require('transliteration');
 const { validateSnapshot } = require('./MainCellStatusSnapshot');
 const { assignmentFromClient, assignmentFingerprint } = require('./CellAssignedSettings');
@@ -12,6 +12,11 @@ class ApiError extends Error {
     this.statusCode = statusCode;
   }
 }
+
+const MAX_AUTH_SOURCES = 1024;
+const MAX_PENDING_AUTH_PER_SOURCE = 4;
+const MAX_AUTH_BACKOFF_MS = 24 * 60 * 60_000;
+const authThrottled = () => new ApiError(429, 'Too many attempts. Try again later.');
 
 const authError = (error) => {
   if (error instanceof ApiError) return error;
@@ -95,8 +100,7 @@ class ApiService {
     this.cellInvitationQueue = Promise.resolve();
     this.lastCellInvitationAt = -Infinity;
     this.clock = clock;
-    this.failedLogins = 0;
-    this.loginBlockedUntil = 0;
+    this.authAttempts = new Map();
     this.authQueue = Promise.resolve();
   }
 
@@ -106,30 +110,56 @@ class ApiService {
     return result;
   }
 
-  async limitedAuth(action) {
+  async limitedAuth(remoteAddress, action) {
+    // HTTP supplies the socket source. Internal calls without an address share
+    // a separate bucket so they keep the same rate limit.
+    const source = canonicalAddress(remoteAddress);
+    const now = this.clock();
+    let attempts = this.authAttempts.get(source);
+    if (attempts && attempts.pending === 0 && attempts.expiresAt <= now) {
+      this.authAttempts.delete(source);
+      attempts = undefined;
+    }
+    if (!attempts) {
+      if (this.authAttempts.size >= MAX_AUTH_SOURCES) {
+        for (const [address, entry] of this.authAttempts) {
+          if (entry.pending === 0 && entry.expiresAt <= now) this.authAttempts.delete(address);
+        }
+        if (this.authAttempts.size >= MAX_AUTH_SOURCES) throw authThrottled();
+      }
+      attempts = { failures: 0, blockedUntil: -Infinity, expiresAt: now, pending: 0 };
+      this.authAttempts.set(source, attempts);
+    }
+    if (now < attempts.blockedUntil || attempts.pending >= MAX_PENDING_AUTH_PER_SOURCE) throw authThrottled();
+    attempts.pending++;
     return this.serializeAuth(async () => {
-      if (this.clock() < this.loginBlockedUntil) throw new ApiError(429, 'Too many attempts. Try again later.');
       try {
+        if (this.clock() < attempts.blockedUntil) throw authThrottled();
         const result = await action();
-        this.failedLogins = 0;
-        this.loginBlockedUntil = 0;
+        attempts.failures = 0;
+        attempts.blockedUntil = -Infinity;
         return result;
       } catch (error) {
         if (error.statusCode === 401 || error.message === 'Invalid credentials'
           || error.message === 'Current password is incorrect') {
-          this.failedLogins += 1;
-          if (this.failedLogins >= 5) {
-            this.loginBlockedUntil = this.clock() + Math.min(24 * 60 * 60_000,
-              30_000 * 2 ** Math.min(12, this.failedLogins - 5));
+          const failedAt = this.clock();
+          attempts.expiresAt = failedAt + MAX_AUTH_BACKOFF_MS;
+          attempts.failures++;
+          if (attempts.failures >= 5) {
+            attempts.blockedUntil = failedAt + Math.min(MAX_AUTH_BACKOFF_MS,
+              30_000 * 2 ** Math.min(12, attempts.failures - 5));
           }
         }
         throw error;
+      } finally {
+        attempts.pending--;
+        if (attempts.pending === 0 && attempts.failures === 0) this.authAttempts.delete(source);
       }
     });
   }
 
-  async login(password, code, { secureCookie = false } = {}) {
-    return this.limitedAuth(async () => {
+  async login(password, code, { secureCookie = false, remoteAddress } = {}) {
+    return this.limitedAuth(remoteAddress, async () => {
       const valid = this.passwordManager.authenticate
         ? await this.passwordManager.authenticate(password, code)
         : await this.passwordManager.verify(password);
@@ -143,7 +173,7 @@ class ApiService {
     if (!(await this.sessionManager.verify(token))) throw new ApiError(401, 'Authentication required');
   }
 
-  async createBackup(token, credentials) {
+  async createBackup(token, credentials, { remoteAddress } = {}) {
     await this.authorize(token);
     if (!this.backupCreator) throw new ApiError(503, 'Configuration backup unavailable');
     if (!credentials || Object.keys(credentials).some(key => !['password', 'code'].includes(key))) {
@@ -152,7 +182,7 @@ class ApiService {
     const task = this.backupQueue.then(async () => {
       await this.authorize(token);
       if (this.clock() - this.lastBackupAt < 60000) throw new ApiError(429, 'Too many attempts. Try again later.');
-      await this.limitedAuth(async () => {
+      await this.limitedAuth(remoteAddress, async () => {
         const valid = this.passwordManager.authenticate
           ? await this.passwordManager.authenticate(credentials.password, credentials.code)
           : await this.passwordManager.verify(credentials.password);
@@ -330,10 +360,10 @@ class ApiService {
     throw new ApiError(400, 'Unknown export format');
   }
 
-  async changePassword(token, currentPassword, newPassword, code, { secureCookie = false } = {}) {
+  async changePassword(token, currentPassword, newPassword, code, { secureCookie = false, remoteAddress } = {}) {
     await this.authorize(token);
     try {
-      await this.limitedAuth(() => this.passwordManager.changePassword(currentPassword, newPassword, code));
+      await this.limitedAuth(remoteAddress, () => this.passwordManager.changePassword(currentPassword, newPassword, code));
     } catch (error) {
       throw authError(error);
     }
@@ -343,24 +373,24 @@ class ApiService {
     });
   }
 
-  async beginTotp(token, proof) {
+  async beginTotp(token, proof, { remoteAddress } = {}) {
     await this.authorize(token);
     let setup;
-    try { setup = await this.limitedAuth(() => this.passwordManager.beginTotp(proof)); }
+    try { setup = await this.limitedAuth(remoteAddress, () => this.passwordManager.beginTotp(proof)); }
     catch (error) { throw authError(error); }
     return Object.freeze({ secret: setup.secret, qrSvg: await this.qrGenerator(setup.uri) });
   }
 
-  async confirmTotp(token, password, code) {
+  async confirmTotp(token, password, code, { remoteAddress } = {}) {
     await this.authorize(token);
-    try { await this.limitedAuth(() => this.passwordManager.confirmTotp(password, code)); }
+    try { await this.limitedAuth(remoteAddress, () => this.passwordManager.confirmTotp(password, code)); }
     catch (error) { throw authError(error); }
     return Object.freeze({ success: true, cookie: this.sessionManager.clearCookie() });
   }
 
-  async setAuthMode(token, mode, proof, newPassword) {
+  async setAuthMode(token, mode, proof, newPassword, { remoteAddress } = {}) {
     await this.authorize(token);
-    try { await this.limitedAuth(() => this.passwordManager.setMode(mode, proof, newPassword)); }
+    try { await this.limitedAuth(remoteAddress, () => this.passwordManager.setMode(mode, proof, newPassword)); }
     catch (error) { throw authError(error); }
     return Object.freeze({ success: true, cookie: this.sessionManager.clearCookie() });
   }

@@ -14,6 +14,7 @@ const securityHeaders = (response, { api = false } = {}) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'DENY');
   response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   if (api) response.setHeader('Cache-Control', 'no-store');
 };
@@ -91,6 +92,7 @@ class HttpServer {
   async apiRequest(request, response, url) {
     securityHeaders(response, { api: true });
     const token = sessionToken(request);
+    const authContext = { remoteAddress: request.socket.remoteAddress };
     const mutation = !['GET', 'HEAD'].includes(request.method);
     if (mutation) assertSameSite(request);
 
@@ -98,7 +100,7 @@ class HttpServer {
       if (request.method === 'GET') return sendJson(response, 200, await this.api.session(token));
       if (request.method === 'POST') {
         const body = await readJson(request);
-        const result = await this.api.login(body.password, body.code);
+        const result = await this.api.login(body.password, body.code, authContext);
         response.setHeader('Set-Cookie', result.cookie);
         return sendJson(response, 200, { authenticated: true });
       }
@@ -135,7 +137,7 @@ class HttpServer {
       return sendJson(response, 201, await this.api.issueCellInvitation(token));
     }
     if (url.pathname === '/api/v1/backups' && request.method === 'POST') {
-      return sendJson(response, 201, await this.api.createBackup(token, await readJson(request)));
+      return sendJson(response, 201, await this.api.createBackup(token, await readJson(request), authContext));
     }
     if (url.pathname === '/api/v1/report-link' && request.method === 'GET') {
       await this.api.authorize(token);
@@ -169,22 +171,22 @@ class HttpServer {
 
     if (url.pathname === '/api/v1/password' && request.method === 'PUT') {
       const body = await readJson(request);
-      const result = await this.api.changePassword(token, body.currentPassword, body.newPassword, body.code);
+      const result = await this.api.changePassword(token, body.currentPassword, body.newPassword, body.code, authContext);
       response.setHeader('Set-Cookie', result.cookie);
       return sendJson(response, 200, { success: true });
     }
     if (url.pathname === '/api/v1/totp/setup' && request.method === 'POST') {
-      return sendJson(response, 200, await this.api.beginTotp(token, await readJson(request)));
+      return sendJson(response, 200, await this.api.beginTotp(token, await readJson(request), authContext));
     }
     if (url.pathname === '/api/v1/totp/confirm' && request.method === 'POST') {
       const body = await readJson(request);
-      const result = await this.api.confirmTotp(token, body.password, body.code);
+      const result = await this.api.confirmTotp(token, body.password, body.code, authContext);
       response.setHeader('Set-Cookie', result.cookie);
       return sendJson(response, 200, { success: true });
     }
     if (url.pathname === '/api/v1/auth-mode' && request.method === 'PUT') {
       const body = await readJson(request);
-      const result = await this.api.setAuthMode(token, body.mode, { password: body.password, code: body.code }, body.newPassword);
+      const result = await this.api.setAuthMode(token, body.mode, { password: body.password, code: body.code }, body.newPassword, authContext);
       response.setHeader('Set-Cookie', result.cookie);
       return sendJson(response, 200, { success: true });
     }

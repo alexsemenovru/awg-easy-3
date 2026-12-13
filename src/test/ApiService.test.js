@@ -153,6 +153,48 @@ test('limits repeated authentication failures without disclosing a code or passw
   assert.equal((await service.login('correct-password')).authenticated, true);
 });
 
+test('authentication backoff follows the socket address across protected operations', async () => {
+  const { service } = fixture();
+  const first = { remoteAddress: '10.8.0.3' };
+  const mapped = { remoteAddress: '::ffff:a08:3' };
+  const second = { remoteAddress: '10.8.0.4' };
+  service.backupCreator = async () => ({ archive: 'encrypted' });
+  service.passwordManager.beginTotp = async () => ({ secret: 'test-secret', uri: 'otpauth://test' });
+  assert.equal((await service.login('correct-password', undefined, second)).authenticated, true);
+
+  for (let index = 0; index < 5; index++) {
+    await assert.rejects(service.login('wrong', undefined, first), error => error.statusCode === 401);
+  }
+  assert.equal((await service.login('correct-password', undefined, second)).authenticated, true);
+  await assert.rejects(service.login('correct-password', undefined, mapped), error => error.statusCode === 429);
+  await assert.rejects(service.createBackup('signed-token', { password: 'correct-password' }, first),
+    error => error.statusCode === 429);
+  await assert.rejects(service.beginTotp('signed-token', { password: 'correct-password' }, first),
+    error => error.statusCode === 429);
+  assert.deepEqual(await service.createBackup('signed-token', { password: 'correct-password' }, second),
+    { archive: 'encrypted' });
+  assert.equal((await service.beginTotp('signed-token', { password: 'correct-password' }, second)).secret, 'test-secret');
+});
+
+test('one source cannot fill the authentication queue, including IPv6 aliases', async () => {
+  const { service } = fixture();
+  service.passwordManager.verify = async password => {
+    await new Promise(setImmediate);
+    return password === 'correct-password';
+  };
+  const first = { remoteAddress: 'fd42:8::3' };
+  const alias = { remoteAddress: 'FD42:0008:0:0:0:0:0:0003' };
+  const second = { remoteAddress: 'fd42:8::4' };
+  const results = await Promise.allSettled([
+    ...Array.from({ length: 4 }, () => service.login('wrong', undefined, first)),
+    service.login('wrong', undefined, alias),
+    service.login('correct-password', undefined, second),
+  ]);
+  assert.deepEqual(results.map(result => result.reason?.statusCode ?? result.value?.authenticated),
+    [401, 401, 401, 401, 429, true]);
+  assert.equal((await service.login('correct-password', undefined, first)).authenticated, true);
+});
+
 test('exposes the configured UI language without exposing secrets', async () => {
   const { service } = fixture();
   assert.deepEqual(await service.session('bad-token'), { authenticated: false, language: 'fa', authMode: 'password' });
