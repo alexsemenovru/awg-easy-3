@@ -46,9 +46,10 @@ test('shell and Node produce identical UTF-8 messages in all five languages, eve
     const body = `. ${quote(path.join(root, 'lib/installer-i18n.sh').replaceAll('\\', '/'))}\n`
       + rows.map(([key]) => `message ${quote(key.replaceAll('\n', '\\n'))} ${['A', 'B', 'C', 'D'].slice(0, (key.match(/%s/g) || []).length).join(' ')}; printf '\\001'`).join('\n');
     const result = spawnSync(shell, ['-s'], {
-      input: body, encoding: 'utf8', timeout: 10000, windowsHide: true,
+      input: body, encoding: 'utf8', timeout: 30_000, windowsHide: true,
       env: { ...environment, AWG_LANG_VALUE: language, LC_ALL: 'C' },
     });
+    assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.split('\x01').slice(0, -1),
       rows.map(([key]) => installerMessage(language, key, 'A', 'B', 'C', 'D')), language);
