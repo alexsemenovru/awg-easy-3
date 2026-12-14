@@ -106,22 +106,19 @@ const main = async () => {
   await bugReports.start().catch(() => {});
   const address = await application.start();
   process.stdout.write(`AWG-Easy 3 panel listening on http://${address.address}:${address.port}\n`);
-  let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
-    try { await application.stop(); }
-    finally { await bugReports.stop().catch(() => {}); }
-  };
-  process.once('SIGTERM', () => stop().then(() => process.exit(0)).catch((error) => {
-    console.error(error); process.exit(1);
-  }));
-  process.once('SIGINT', () => stop().then(() => process.exit(0)).catch((error) => {
-    console.error(error); process.exit(1);
-  }));
 };
 
-main().catch(async (error) => {
+const starting = main();
+if (bugReports) {
+  require('./lib/ServiceShutdown').onServiceShutdown(starting, async () => {
+    try { await application.stop(); }
+    catch (error) { console.error(error.message); process.exitCode = 1; }
+    await bugReports.stop().catch(() => {});
+    process.exit(process.exitCode ?? 0);
+  });
+}
+
+starting.catch(async (error) => {
   console.error(error.message);
   if (bugReports) {
     await bugReports.record('PANEL_START_FAILED');

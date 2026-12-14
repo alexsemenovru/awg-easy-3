@@ -48,6 +48,24 @@ test('receiver imports real SQL, discards replays and acknowledges only the read
   const later = await (await send('/v1/summary', 'GET', undefined, token)).json();
   assert.equal(later.rows[0].total, 6);
   assert.equal(db.prepare('SELECT events FROM packets WHERE seq > ?').get(snapshot.watermark).events.includes('192.0.2.'), false);
+  const { events } = require('../lib/BugReportSchema');
+  const mainEvents = Object.entries(events).filter(([code]) => code.startsWith('MAIN_'))
+    .map(([code, [component, phase, role]]) => ({ ...report.events[0], code, component, phase, role, count: 1 }));
+  const packet = { ...report, id: '02'.repeat(16), events: mainEvents };
+  assert.equal((await send('/v1/reports', 'POST', packet)).status, 204);
+  const summary = await (await send('/v1/summary', 'GET', undefined, token)).json();
+  assert.deepEqual(summary.rows.filter(row => row.code.startsWith('MAIN_')).map(row => row.code),
+    mainEvents.map(row => row.code).sort());
+  const published = [];
+  await publish({ collector: url + '/v1/reports', collectorToken: token, githubToken: 'test',
+    fetcher: async (target, options) => {
+      const uri = new URL(target);
+      if (uri.origin === url) return send(uri.pathname, options.method,
+        options.body && JSON.parse(options.body), token);
+      if (options.method === 'POST') published.push(JSON.parse(options.body).title);
+      return Response.json([]);
+    } });
+  for (const { code } of mainEvents) assert.ok(published.includes(`[Automatic] control: ${code}`));
   db.close();
 });
 

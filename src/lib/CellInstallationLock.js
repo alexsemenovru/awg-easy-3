@@ -16,7 +16,8 @@ async function acquireFlock(fd) {
       if (settled) return;
       settled = true;
       if (code === 0) resolve();
-      else if (code === 1) reject(new Error('Another cell installation operation is active'));
+      else if (code === 1) reject(Object.assign(new Error('Another cell installation operation is active'),
+        { code: 'CELL_INSTALLATION_BUSY' }));
       else reject(new Error('Could not acquire cell installation lock'));
     });
   });

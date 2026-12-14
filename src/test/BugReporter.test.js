@@ -70,3 +70,28 @@ test('reports have a fixed repository, an HTTPS collector and bounded OS metadat
   assert.equal(manual.pathname, '/alexsemenovru/awg-easy-3/issues/new');
   assert.match(manual.searchParams.get('body'), /Panel: \d/);
 });
+
+test('shutdown drains queued events, cancels delivery and preserves its packet for the next version', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'awg-reports-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'report-main.json');
+  await fs.writeFile(file, JSON.stringify({ running: true, runningVersion: '0.1.6', events: [], pending: null }));
+  let sent;
+  const sending = new Promise(resolve => { sent = resolve; });
+  const report = createBugReporter({ directory, processName: 'main', url: 'https://reports.example/v1/reports',
+    fetcher: async (_, { signal }) => {
+      sent(signal);
+      return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    } });
+  await report.start();
+  const uploading = report.flush();
+  const signal = await sending;
+  const queued = report.record('MAIN_RECONCILE_RECOVERED_SHORT');
+  await report.stop();
+  await Promise.all([queued, uploading]);
+  assert.ok(signal.aborted);
+  const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+  assert.equal(saved.running, false);
+  assert.equal(saved.pending.packet.events[0].panel, '0.1.6');
+  assert.deepEqual(saved.events.map(row => row.code), ['MAIN_RECONCILE_RECOVERED_SHORT']);
+});

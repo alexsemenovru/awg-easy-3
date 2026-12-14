@@ -33,6 +33,7 @@ function createBugReporter({ directory, processName, fetcher = fetch, now = Date
   let closed = false;
   let delay = REFRESH;
   let delivery;
+  let request;
 
   function serial(work) {
     const result = queue.then(work);
@@ -51,10 +52,10 @@ function createBugReporter({ directory, processName, fetcher = fetch, now = Date
     } finally { await fs.unlink(temporary).catch(() => {}); }
   }
 
-  function increment(list, code) {
+  function increment(list, code, version = panel) {
     if (!Object.hasOwn(events, code)) return list;
     const [component, phase, role] = events[code];
-    const row = { code, component, phase, role, panel, awg: '3.x', ...system, count: 1 };
+    const row = { code, component, phase, role, panel: version, awg: '3.x', ...system, count: 1 };
     if (!validEvent(row)) return list;
     const match = list.find(entry => identity(entry) === identity(row));
     if (!match) return [...list.slice(-(maxEvents - 1)), row];
@@ -76,15 +77,23 @@ function createBugReporter({ directory, processName, fetcher = fetch, now = Date
       }
       return state.pending?.packet;
     });
-    if (!packet) return;
-    const response = await fetcher(endpoint, { method: 'POST', redirect: 'error',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet),
-      signal: AbortSignal.timeout(8000) });
-    if (response.status !== 204) {
-      await response.body?.cancel().catch(() => {});
-      throw new Error('Report delivery not acknowledged');
+    if (!packet || closed) return;
+    request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 8000);
+    timeout.unref();
+    try {
+      const response = await fetcher(endpoint, { method: 'POST', redirect: 'error',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet),
+        signal: request.signal });
+      if (response.status !== 204) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error('Report delivery not acknowledged');
+      }
+      if (!closed) await serial(() => save({ ...state, pending: null }));
+    } finally {
+      clearTimeout(timeout);
+      request = undefined;
     }
-    await serial(() => save({ ...state, pending: null }));
   }
 
   function flush() {
@@ -110,13 +119,15 @@ function createBugReporter({ directory, processName, fetcher = fetch, now = Date
           && saved.events.length <= maxEvents && saved.events.every(validEvent)
           && (saved.pending === null || Number.isFinite(saved.pending?.at) && validPacket(saved.pending?.packet))) state = saved;
       } catch { /* An unreadable diagnostic queue must not block startup. */ }
-      await save({ running: true, events: state.running ? increment(state.events, exitCode) : state.events,
+      await save({ running: true, runningVersion: panel,
+        events: state.running ? increment(state.events, exitCode, state.runningVersion) : state.events,
         pending: state.pending });
       schedule(REFRESH + Math.floor(Math.random() * REFRESH));
     },
     record(code) {
+      if (closed) return Promise.resolve();
       return serial(async () => {
-        if (!state.running || closed) return;
+        if (!state.running) return;
         await save({ ...state, events: increment(state.events, code) });
       }).catch(() => {});
     },
@@ -124,6 +135,7 @@ function createBugReporter({ directory, processName, fetcher = fetch, now = Date
     async stop() {
       closed = true;
       clearTimeout(timer);
+      request?.abort();
       if (state.running) await serial(() => save({ ...state, running: false }));
     },
   };

@@ -14,6 +14,48 @@ const port = value => PORT.test(value || '') && Number(value) > 0 && Number(valu
 const transientPath = error => error?.message === 'Permanent AWG path is not operational after boot recovery'
   || error?.message === 'Permanent Main control path is not operational';
 
+const prolongedMs = 60_000;
+
+function reconciliationMonitor(report, now) {
+  const reported = new Set();
+  let started;
+  let timer;
+  let prolonged = false;
+
+  function markProlonged() {
+    if (prolonged) return;
+    prolonged = true;
+    report('MAIN_RECONCILE_PROLONGED');
+  }
+
+  function reset() {
+    clearTimeout(timer);
+    reported.clear();
+    prolonged = false;
+  }
+
+  return {
+    failed(code) {
+      if (reported.has(code)) return;
+      if (!reported.size) {
+        started = now();
+        timer = setTimeout(markProlonged, prolongedMs);
+        timer.unref();
+      }
+      reported.add(code);
+      report(code);
+      console.warn('Main Cell reconciliation needs attention:', code);
+    },
+    succeeded() {
+      if (!reported.size) return;
+      if (now() - started >= prolongedMs) markProlonged();
+      report(prolonged ? 'MAIN_RECONCILE_RECOVERED_LONG' : 'MAIN_RECONCILE_RECOVERED_SHORT');
+      reset();
+    },
+    close: reset,
+  };
+}
+
 function configFromEnvironment(env) {
   if (!env || typeof env !== 'object') throw new TypeError('Main environment required');
   const stateDirectory = env.AWG_MAIN_CELL_STATE_DIR;
@@ -79,6 +121,7 @@ async function readSettings(input) {
 
 async function runMainBootstrapCli({ args, env, input, output,
   reportError = () => {},
+  now = () => performance.now(),
   openHost = openMainBootstrapInstallationHost,
   startDiscovery = openNodeDiscovery,
   newStatusSnapshot = file => new MainCellStatusSnapshot(file),
@@ -137,7 +180,9 @@ async function runMainBootstrapCli({ args, env, input, output,
     let reconcileTimer;
     const stagedData = new Set();
     let statusRefresh = Promise.resolve();
-    let reconciliation = Promise.resolve();
+    let reconciliation;
+    let closing = false;
+    const monitor = reconciliationMonitor(reportError, now);
     let discovery;
     try {
       registration = await host.listen();
@@ -145,16 +190,22 @@ async function runMainBootstrapCli({ args, env, input, output,
         try { control = await host.listenControl(); }
         catch (error) { if (!transientPath(error)) throw error; }
       }
-      const reconcile = () => reconciliation = reconciliation.catch(() => {}).then(async () => {
+      let failureCode;
+      const runCycle = async () => {
+        failureCode = 'MAIN_MAINTENANCE_FAILED';
         if (host.resumeMaintenance) await host.resumeMaintenance();
+        failureCode = 'MAIN_INVENTORY_FAILED';
         const cells = await host.cells();
         for (const cell of cells) {
           if (cell.status === 'consumed' && cell.phase !== 'closed') {
+            failureCode = 'MAIN_JOIN_FAILED';
             await host.join(cell.id);
           } else if (cell.status === 'consumed' && cell.phase === 'closed'
             && cell.settings?.desiredRevision === null) {
+            failureCode = 'MAIN_SETTINGS_FAILED';
             await host.ensureInitialSettings(cell.id);
           }
+          failureCode = 'MAIN_DATA_OFFER_FAILED';
           if (config.userStateFile && cell.status === 'consumed'
             && cell.phase === 'closed' && typeof host.dataPublicKey === 'function'
             && typeof host.userDescriptor === 'function'
@@ -164,35 +215,40 @@ async function runMainBootstrapCli({ args, env, input, output,
             // an active durable guard. This never authorizes Home traffic.
             await host.prepareDataOffer(cell.id);
             if (typeof host.stageDataLink === 'function' && !stagedData.has(cell.id)) {
+              failureCode = 'MAIN_DATA_LINK_FAILED';
               await host.stageDataLink(cell.id);
               stagedData.add(cell.id);
             }
           }
         }
-        await host.reconcileClientAssignments();
-        if (typeof host.reconcileRoutingViews === 'function') {
-          await host.reconcileRoutingViews();
-        }
-        if (typeof host.activateDataRouting === 'function') {
-          await host.activateDataRouting();
+        if (cells.some(cell => cell.status === 'consumed')) {
+          failureCode = 'MAIN_ASSIGNMENTS_FAILED';
+          await host.reconcileClientAssignments();
+          failureCode = 'MAIN_ROUTING_VIEWS_FAILED';
+          if (host.reconcileRoutingViews) await host.reconcileRoutingViews();
+          failureCode = 'MAIN_ROUTING_APPLY_FAILED';
+          if (host.activateDataRouting) await host.activateDataRouting();
         }
         if (!control) {
+          failureCode = 'MAIN_CONTROL_FAILED';
           try {
             const current = await host.recoverPermanentBoot();
             if (current.configured) control = await host.listenControl();
           } catch (error) { if (!transientPath(error)) throw error; }
         }
-      });
-      let warned = false;
-      reconcileTimer = setInterval(() => {
-        reconcile().then(() => { warned = false; }).catch(() => {
-          if (!warned) {
-            reportError('MAIN_RECONCILE_FAILED');
-            console.warn('Main Cell reconciliation needs attention');
-          }
-          warned = true;
-        });
-      }, 5000);
+      };
+      // Slow cycles share one in-flight operation. Never queue a backlog at shutdown.
+      const reconcile = () => {
+        if (closing) return Promise.resolve();
+        reconciliation ??= runCycle().then(() => {
+          if (!closing) monitor.succeeded();
+        }, error => {
+          if (!closing) monitor.failed(error?.code === 'CELL_INSTALLATION_BUSY' ? 'MAIN_LOCK_BUSY' : failureCode);
+          throw error;
+        }).finally(() => { reconciliation = undefined; });
+        return reconciliation;
+      };
+      reconcileTimer = setInterval(() => { void reconcile().catch(() => {}); }, 5000);
       reconcileTimer.unref();
       if (config.statusFile) {
         const snapshot = newStatusSnapshot(config.statusFile);
@@ -221,19 +277,24 @@ async function runMainBootstrapCli({ args, env, input, output,
       output.write(`${JSON.stringify({ status: 'serving',
         permanentConfigured: boot.configured === true })}\n`);
       return { close: async () => {
-        if (discovery) await discovery.close().catch(() => {});
+        closing = true;
+        monitor.close();
         if (statusTimer) clearInterval(statusTimer);
         if (reconcileTimer) clearInterval(reconcileTimer);
+        if (discovery) await discovery.close().catch(() => {});
         await statusRefresh.catch(() => {});
-        await reconciliation.catch(() => {});
+        await reconciliation?.catch(() => {});
         if (invitationListener) await invitationListener.close();
         try { if (control) await control.close(); }
         finally { await registration.close(); }
       }, reconcile, discoveryStatus: () => discovery.status() };
     } catch (error) {
-      if (discovery) await discovery.close().catch(() => {});
+      closing = true;
+      monitor.close();
       if (statusTimer) clearInterval(statusTimer);
       if (reconcileTimer) clearInterval(reconcileTimer);
+      if (discovery) await discovery.close().catch(() => {});
+      await reconciliation?.catch(() => {});
       if (invitationListener) await invitationListener.close();
       try { if (control) await control.close(); }
       finally { if (registration) await registration.close(); }

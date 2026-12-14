@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const test = require('node:test');
 const { configFromEnvironment, runMainBootstrapCli } = require('../lib/MainBootstrapCli');
+const { events } = require('../lib/BugReportSchema');
 
 const environment = () => ({ AWG_MAIN_CELL_STATE_DIR: path.resolve('main-state'),
   AWG_MAIN_BOOTSTRAP_INTERFACE: 'awgmainb0', AWG_MAIN_CONTROL_INTERFACE: 'awgmainc0',
@@ -289,4 +290,108 @@ test('Main reserves a data offer after both Cell announcements without activatin
     output: { write() {} }, openHost: async () => host });
   await service.reconcile(); await service.reconcile(); await service.close();
   assert.deepEqual(calls, [id, `stage:${id}`, id]);
+});
+
+async function monitoredMain(t, host, now) {
+  const codes = [];
+  const service = await runMainBootstrapCli({
+    args: ['serve'], env: { ...environment(), AWG_MAIN_USER_STATE_FILE: path.resolve('state.json') },
+    output: { write() {} }, now, reportError: code => codes.push(code),
+    startDiscovery: async () => ({ close: async () => {} }),
+    openHost: async () => ({
+      isPristine: async () => false, resume: async () => {},
+      recoverPermanentBoot: async () => ({ configured: false }),
+      listen: async () => ({ close: async () => {} }),
+      ...host,
+    }),
+  });
+  t.after(() => service.close());
+  return { codes, service };
+}
+
+test('Main without Cells skips assignments and routing but still retries maintenance and control', async t => {
+  let busy = true;
+  let recoveries = 0;
+  const unexpected = () => assert.fail('no Cell work expected');
+  const { codes, service } = await monitoredMain(t, {
+    resumeMaintenance: async () => {
+      if (busy) throw Object.assign(new Error('private data'), { code: 'CELL_INSTALLATION_BUSY' });
+    },
+    cells: async () => [],
+    reconcileClientAssignments: unexpected, reconcileRoutingViews: unexpected, activateDataRouting: unexpected,
+    recoverPermanentBoot: async () => { recoveries++; return { configured: false }; },
+  });
+  await assert.rejects(service.reconcile(), { code: 'CELL_INSTALLATION_BUSY' });
+  await assert.rejects(service.reconcile(), { code: 'CELL_INSTALLATION_BUSY' });
+  busy = false;
+  await service.reconcile();
+  await service.reconcile();
+  assert.equal(recoveries, 3);
+  assert.deepEqual(codes, ['MAIN_LOCK_BUSY', 'MAIN_RECONCILE_RECOVERED_SHORT']);
+});
+
+test('Main counts each failed stage once per episode and requires a complete cycle for recovery', async t => {
+  let clock = 0;
+  const host = {
+    resumeMaintenance: async () => {}, cells: async () => [
+      { id: 'one', status: 'consumed', phase: 'ready' },
+      { id: 'two', status: 'consumed', phase: 'closed', settings: { desiredRevision: null } },
+    ],
+    join: async () => {}, ensureInitialSettings: async () => {},
+    dataPublicKey: async () => 'key', userDescriptor: async () => ({}),
+    prepareDataOffer: async () => {}, stageDataLink: async () => {},
+    reconcileClientAssignments: async () => {}, reconcileRoutingViews: async () => {},
+    activateDataRouting: async () => {}, recoverPermanentBoot: async () => ({ configured: false }),
+  };
+  let failing;
+  const guarded = Object.fromEntries(Object.entries(host).map(([name, work]) => [name, async () => {
+    if (failing === name) throw new Error('confidential');
+    return work();
+  }]));
+  const { codes, service } = await monitoredMain(t, guarded, () => clock);
+  const stages = {
+    resumeMaintenance: 'MAIN_MAINTENANCE_FAILED', cells: 'MAIN_INVENTORY_FAILED',
+    join: 'MAIN_JOIN_FAILED', ensureInitialSettings: 'MAIN_SETTINGS_FAILED',
+    prepareDataOffer: 'MAIN_DATA_OFFER_FAILED', stageDataLink: 'MAIN_DATA_LINK_FAILED',
+    reconcileClientAssignments: 'MAIN_ASSIGNMENTS_FAILED', reconcileRoutingViews: 'MAIN_ROUTING_VIEWS_FAILED',
+    activateDataRouting: 'MAIN_ROUTING_APPLY_FAILED', recoverPermanentBoot: 'MAIN_CONTROL_FAILED',
+  };
+  for (const stage of Object.keys(stages)) {
+    failing = stage;
+    await assert.rejects(service.reconcile(), /confidential/);
+    await assert.rejects(service.reconcile(), /confidential/);
+  }
+  assert.deepEqual(codes, Object.values(stages));
+  clock = 60_000;
+  failing = null;
+  await service.reconcile();
+  await service.reconcile();
+  assert.deepEqual(codes.slice(-2), ['MAIN_RECONCILE_PROLONGED', 'MAIN_RECONCILE_RECOVERED_LONG']);
+  failing = 'cells';
+  await assert.rejects(service.reconcile());
+  clock += 59_999;
+  failing = null;
+  await service.reconcile();
+  assert.deepEqual(codes.slice(-2), ['MAIN_INVENTORY_FAILED', 'MAIN_RECONCILE_RECOVERED_SHORT']);
+  assert.ok(codes.every(code => Object.hasOwn(events, code)));
+});
+
+test('Main reports an ongoing failure at 60 seconds and coalesces slow retries', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let release;
+  const { codes, service } = await monitoredMain(t, {
+    cells: async () => {
+      if (!release) throw new Error('unavailable');
+      return [];
+    },
+  });
+  await assert.rejects(service.reconcile());
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(codes, ['MAIN_INVENTORY_FAILED', 'MAIN_RECONCILE_PROLONGED']);
+  t.mock.timers.tick(60_000);
+  release = true;
+  const retry = service.reconcile();
+  assert.equal(service.reconcile(), retry);
+  await retry;
+  assert.deepEqual(codes, ['MAIN_INVENTORY_FAILED', 'MAIN_RECONCILE_PROLONGED', 'MAIN_RECONCILE_RECOVERED_LONG']);
 });
