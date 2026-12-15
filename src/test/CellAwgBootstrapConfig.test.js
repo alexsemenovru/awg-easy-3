@@ -59,3 +59,10 @@ test('bootstrap invitation supports a private IPv6-only registration path', asyn
     controllerAddress: 'fd35:e03:5563::1', profile, peers: [record] });
   assert.deepEqual(normalizeAwgConfig(server).peers[0].allowedips, ['fd35:e03:5563::2/128']);
 });
+
+test('an active temporary AWG peer cannot have a zero PSK', async () => {
+  const { record, profile } = await fixture();
+  assert.throws(() => renderBootstrapServerConfig({ privateKey: key(), listenPort: 51820,
+    controllerAddress: '10.90.0.1', profile, peers: [{ ...record, status: 'ready',
+      temporaryPresharedKey: Buffer.alloc(32).toString('base64') }] }), /preshared/);
+});

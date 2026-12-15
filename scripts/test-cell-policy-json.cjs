@@ -2,18 +2,18 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { compileCellRouting } = require('../src/lib/CellRoutingPolicy');
-const { normalizeNftSnapshot, planNftReplacement } = require('../src/lib/CellNftOwnership');
+const { nftFingerprint, planNftReplacement } = require('../src/lib/CellNftOwnership');
 assert.equal(process.env.AWG_CELL_ISOLATED_TEST, '1');
 const nft = (args, input) => execFileSync('nft', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-function same(actual, expected, label) {
-  try { assert.deepEqual(actual, expected, label); }
-  catch (error) { console.error(error.message.slice(0, 10000)); process.exit(1); }
+function same(actual, expected, table, label) {
+  // nft can reorder declarations and set members. Preserve rule order within each chain.
+  assert.equal(nftFingerprint(actual, table), nftFingerprint(expected, table), label);
 }
 const topology = { version: 1,
   nodes: [{ id: 'main', role: 'controller', ipv4: true, ipv6: true }, { id: 'cell', role: 'cell', ipv4: true, ipv6: true }],
   links: [{ a: 'main', b: 'cell', ipv4: true, ipv6: true }],
   clients: [3, 2].map(n => ({ entry: n === 2 ? 'cell' : 'main', exit: 'main', assignment: {
-    id: `client${n}`, publicKey: Buffer.alloc(32, n).toString('base64'), address4: `10.88.0.${n}`, address6: `fd88::${n}`,
+    id: `client${n}`, publicKey: Buffer.alloc(32, n).toString('base64'), presharedKey: Buffer.alloc(32, n + 10).toString('base64'), address4: `10.88.0.${n}`, address6: `fd88::${n}`,
     networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: true, geoPolicy: { mode: 'off', countries: [] } } })) };
 const geoDatabase = { RU: {
   ipv4: ['198.51.100.0/25', '198.51.100.128/25', '203.0.113.1-203.0.113.9', '192.0.2.1/32'],
@@ -40,12 +40,20 @@ for (const [scenario, modify] of scenarios) for (const mode of ['off', 'block', 
   const built = compileCellRouting({ topology: candidate, nodeId, geoDatabase: database, context });
   const read = () => JSON.parse(nft(['-j', 'list', 'table', 'inet', built.table]));
   nft(['-f', '-'], (current ? `delete table inet ${built.table}\n` : '') + built.nftables);
-  same(normalizeNftSnapshot(read(), built.table), built.nftSnapshot, `${scenario}/${nodeId}/${mode} text readback`);
-  const batch = planNftReplacement({ table: built.table, current: read(), owned: built.nftSnapshot, desired: null }).batch;
+  const text = read();
+  const expectedText = structuredClone(built.nftSnapshot);
+  // Only the text renderer requests auto-merge. nft 1.1.3 reports that flag,
+  // while 1.0.2 omits it. Check the merged elements in both cases.
+  if (text.nftables.some(item => item.set?.['auto-merge'] === true)) {
+    assert.match(built.nftables, /auto-merge/);
+    for (const item of expectedText.nftables) if (item.set) item.set['auto-merge'] = true;
+  }
+  same(text, expectedText, built.table, `${scenario}/${nodeId}/${mode} text readback`);
+  const batch = planNftReplacement({ table: built.table, current: read(), owned: expectedText, desired: null }).batch;
   nft(['-j', '-f', '-'], JSON.stringify(batch));
   const install = planNftReplacement({ table: built.table, current: null, owned: null, desired: built.nftSnapshot }).batch;
   nft(['-c', '-j', '-f', '-'], JSON.stringify(install)); nft(['-j', '-f', '-'], JSON.stringify(install));
-  same(normalizeNftSnapshot(read(), built.table), built.nftSnapshot, `${scenario}/${nodeId}/${mode} JSON readback`);
+  same(read(), built.nftSnapshot, built.table, `${scenario}/${nodeId}/${mode} JSON readback`);
   current = built.nftSnapshot;
   console.log(`PASS ${scenario}/${nodeId}/${mode}: precomputed JSON equals text policy and kernel readback`);
 }

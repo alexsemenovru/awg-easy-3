@@ -89,6 +89,7 @@ En **Copia de la configuración** puede descargar un archivo cifrado y un archiv
 - Modo Home con acceso al panel y a otros clientes Home; modo Guest con acceso únicamente a Internet.
 - Permisos IPv4/IPv6 independientes en Ajustes de acceso, sin volver a importar el perfil.
 - Estado de handshake reciente, velocidades medias por intervalo, handshake y endpoint, sin historial de tráfico.
+- Para cada perfil nuevo, el panel genera una clave `PresharedKey` (PSK) aleatoria e independiente de 256 bits con `awg genpsk`. Esta clave añade un secreto simétrico. El panel aún no admite el intercambio poscuántico de claves. Mantén en secreto el archivo `.conf`, el código QR y el enlace `vpn://`.
 - DNS AdGuard predeterminado: `94.140.14.14`, `94.140.15.15`, `2a10:50c0::ad1:ff` y `2a10:50c0::ad2:ff`.
 - IPv6 automático mediante ULA y NAT66 limitado cuando el VPS dispone de IPv6.
 - Descubrimiento mDNS y UPnP/SSDP solo para Home. UPnP IGD, NAT-PMP, PCP y cualquier apertura automática de puertos no se admiten de forma intencionada. La visibilidad depende de que la aplicación cliente admita multicast en la interfaz VPN.

@@ -18,7 +18,7 @@ const topology = { version: 1,
   nodes: [{ id: 'entry', role: 'cell', ipv4: true, ipv6: true }, { id: 'exit', role: 'controller', ipv4: true, ipv6: true }],
   links: [{ a: 'entry', b: 'exit', ipv4: true, ipv6: true }],
   clients: [['phone', 'entry', 2], ['desktop', 'exit', 3]].map(([id, entry, n]) => ({ entry, exit: 'exit',
-    assignment: { id, publicKey: key(n), address4: `10.88.0.${n}`, address6: `fd88::${n}`,
+    assignment: { id, publicKey: key(n), presharedKey: key(n + 10), address4: `10.88.0.${n}`, address6: `fd88::${n}`,
       networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: true, geoPolicy: { mode: 'off', countries: [] } } })) };
 const clientDevice = name => name === 'entry' ? 'clientsE' : 'clientsX';
 const context = peer => ({ clientInterface: clientDevice(peer === 'exit' ? 'entry' : 'exit'), wanInterface: 'wan', nat66: true, egressIpv4: peer === 'exit' ? '172.31.1.77' : '172.31.2.77',
@@ -69,7 +69,7 @@ async function main() {
   const profile = generateOfficialProfile();
   for (const [name, clientName, index, addressSuffix, server4, server6] of [
     ['entry', 'phone', 1, 2, '10.88.0.254/24', 'fd88::fe/64'], ['exit', 'desktop', 2, 3, '10.88.0.253/24', 'fd88::fd/64']]) {
-    const serverKey = run('awg', ['genkey']), clientKey = run('awg', ['genkey']), psk = run('awg', ['genkey']);
+    const serverKey = run('awg', ['genkey']), clientKey = run('awg', ['genkey']), psk = run('awg', ['genpsk']);
     const clientPublic = run('awg', ['pubkey'], clientKey + '\n');
     const assignment = topology.clients.find(item => item.assignment.id === clientName).assignment;
     assignment.publicKey = clientPublic; assignment.presharedKey = psk;

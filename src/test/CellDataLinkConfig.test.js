@@ -72,3 +72,10 @@ test('controller cannot install a data link under a different private identity',
     cellPublicKey: key(4), presharedKey: key(3),
     keyManager: { derivePublicKey: async () => key(9) } }), /identity mismatch/);
 });
+
+test('neither side of the data link accepts a disabled PSK', async () => {
+  const input = { descriptor: descriptor(), presharedKey: key(0) };
+  await assert.rejects(renderDataControllerConfig({ ...input, privateKey: key(1),
+    cellPublicKey: key(4), keyManager }), /preshared/);
+  assert.throws(() => renderDataCellConfig({ ...input, privateKey: key(5) }), /preshared/);
+});

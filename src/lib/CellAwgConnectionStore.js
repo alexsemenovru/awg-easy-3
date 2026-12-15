@@ -4,7 +4,7 @@ const { encodeStateText, parseStateText } = require('./PrivateStateText');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { AwgKeyManager, validateKey } = require('./AwgKeyManager');
+const { AwgKeyManager, validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { decodeAwgBootstrapInvitation } = require('./CellAwgBootstrapInvitation');
 const { signAwgRegistration, renewAwgRegistration, verifyAwgRegistration,
   parseAwgRegistration } = require('./CellAwgRegistration');
@@ -32,7 +32,7 @@ function permanentKeys(value) {
   try {
     validateKey(value.privateKey, 'cellPrivateKey');
     validateKey(value.publicKey, 'cellPublicKey');
-    validateKey(value.presharedKey, 'cellPresharedKey');
+    validatePresharedKey(value.presharedKey, 'cellPresharedKey');
     if (publicFromPrivate(value.privateKey) !== value.publicKey) invalid();
   } catch { invalid(); }
   return { ...value };

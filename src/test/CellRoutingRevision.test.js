@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { identity } = require('../lib/CellRegistration');
 const { routingViewFromTopology, validateRoutingView,
@@ -19,7 +20,7 @@ const topology = () => ({ version: 1,
     address4: '10.88.0.2', networkGroup: 'home', ipv4Enabled: true,
     ipv6Enabled: false, geoPolicy: { mode: 'off', countries: [] } } },
   { entry: 'main', exit: 'main', assignment: {
-    id: 'desktop', publicKey: key(3), address4: '10.8.0.2',
+    id: 'desktop', publicKey: key(3), presharedKey: key(13), address4: '10.8.0.2',
     networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: false,
     geoPolicy: { mode: 'off', countries: [] } } }] });
 const context = { clientInterface: 'awgcellu0', wanInterface: 'eth0', nat66: false,
@@ -92,6 +93,7 @@ test('the signed wire limit accepts the maximum supported client count', () => {
     publicKey.writeUInt32BE(index + 1);
     return { entry: cellId, exit: cellId, assignment: {
       id: `client_${index}`, publicKey: publicKey.toString('base64'),
+      presharedKey: crypto.randomBytes(32).toString('base64'),
       address4: `10.${Math.floor(index / 254) + 32}.${Math.floor(index % 254 / 254)}.${index % 254 + 1}`,
       networkGroup: 'guest', ipv4Enabled: true, ipv6Enabled: false,
       geoPolicy: { mode: 'off', countries: [] },

@@ -64,7 +64,7 @@ test('registered Cell changes GeoIP under the same lock and rolls back failed co
   const controllerKey = identity.publicKey.export({ format: 'jwk' }).x;
   const cellKey = Buffer.alloc(32, 4).toString('base64url');
   const settings = { schema: 1, clients: [{ id: 'one',
-    publicKey: Buffer.alloc(32, 5).toString('base64'), address4: '10.88.8.2',
+    publicKey: Buffer.alloc(32, 5).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64'), address4: '10.88.8.2',
     networkGroup: 'guest', ipv4Enabled: true, ipv6Enabled: false,
     geoPolicy: { mode: 'block', countries: ['RU'] } }] };
   const applied = signSettings({ cellKey, revision: 1, settings },

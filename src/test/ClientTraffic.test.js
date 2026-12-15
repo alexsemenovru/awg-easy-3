@@ -30,7 +30,7 @@ const legacyState = () => ({
   clients: ['admin', 'phone', 'guest', 'disabled'].map((id, index) => ({
     id, name: id, networkGroup: index < 2 ? 'home' : 'guest', enabled: id !== 'disabled',
     address4: `10.8.0.${index + 2}`, address6: `fd42:8::${index + 2}`,
-    privateKey: `${id}-private`, publicKey: `${id}-public`, presharedKey: `${id}-psk`,
+    privateKey: `${id}-private`, publicKey: `${id}-public`, presharedKey: Buffer.alloc(32, index + 3).toString('base64'),
   })),
 });
 const fixture = () => {
@@ -40,7 +40,7 @@ const fixture = () => {
   const manager = new ClientManager({
     store, applier: { apply: async (value) => applications.push(value) },
     onStateChanged: (value) => changes.push(value),
-    idGenerator: () => 'new', keyManager: { generatePeerKeys: async () => ({ privateKey: 'new-private', publicKey: 'new-public' }) },
+    idGenerator: () => 'new', keyManager: { generatePeerKeys: async () => ({ privateKey: 'new-private', publicKey: 'new-public', presharedKey: Buffer.alloc(32, 13).toString('base64') }) },
   });
   return { store, manager, applications, changes, state: () => state };
 };

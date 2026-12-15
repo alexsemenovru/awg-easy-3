@@ -11,6 +11,16 @@ const validateKey = (value, field) => {
   return value;
 };
 
+// AWG treats an all-zero PSK as no PSK. Reject it and non-canonical Base64.
+const ZERO_PSK = Buffer.alloc(32).toString('base64');
+const validatePresharedKey = (value, field = 'presharedKey') => {
+  if (typeof value !== 'string' || !KEY_PATTERN.test(value) || value === ZERO_PSK
+    || Buffer.from(value, 'base64').toString('base64') !== value) {
+    throw new TypeError(`Invalid preshared key for ${field}`);
+  }
+  return value;
+};
+
 class AwgKeyManager {
   constructor({ binary = 'awg', runner = runProcess } = {}) {
     if (typeof binary !== 'string' || binary.trim() === '' || /[\0\r\n]/.test(binary)) {
@@ -34,7 +44,7 @@ class AwgKeyManager {
 
   async generatePresharedKey() {
     const result = await this.runner(this.binary, ['genpsk']);
-    return validateKey(result.stdout, 'awg genpsk');
+    return validatePresharedKey(result.stdout, 'awg genpsk');
   }
 
   async generateKeyPair() {
@@ -53,4 +63,5 @@ class AwgKeyManager {
 module.exports = {
   AwgKeyManager,
   validateKey,
+  validatePresharedKey,
 };

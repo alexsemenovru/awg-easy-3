@@ -2,6 +2,7 @@
 
 const net = require('node:net');
 
+const { validatePresharedKey } = require('./AwgKeyManager');
 const { renderInterfaceFields } = require('./Awg3Config');
 const { renderDnsLine } = require('./DnsPolicy');
 
@@ -54,9 +55,9 @@ const renderServerPeer = (peer, index) => {
     `[Peer]`,
     `# ${lineValue(peer.name || `peer-${index + 1}`, `peers[${index}].name`)}`,
     `PublicKey = ${lineValue(peer.publicKey, `peers[${index}].publicKey`)}`,
+    `PresharedKey = ${validatePresharedKey(peer.presharedKey, `peers[${index}].presharedKey`)}`,
+    `AllowedIPs = ${cidrList(peer.allowedIps, `peers[${index}].allowedIps`).join(', ')}`,
   ];
-  if (peer.presharedKey) lines.push(`PresharedKey = ${lineValue(peer.presharedKey, `peers[${index}].presharedKey`)}`);
-  lines.push(`AllowedIPs = ${cidrList(peer.allowedIps, `peers[${index}].allowedIps`).join(', ')}`);
   return lines.join('\n');
 };
 
@@ -107,11 +108,11 @@ const renderClientConfig = ({
     '',
     '[Peer]',
     `PublicKey = ${lineValue(serverPublicKey, 'serverPublicKey')}`,
+    `PresharedKey = ${validatePresharedKey(presharedKey, 'presharedKey')}`,
+    `AllowedIPs = ${cidrList(allowedIps, 'allowedIps').join(', ')}`,
+    `PersistentKeepalive = ${keepalive}`,
+    `Endpoint = ${formatEndpoint(endpointHost, endpointPort)}`,
   ];
-  if (presharedKey) lines.push(`PresharedKey = ${lineValue(presharedKey, 'presharedKey')}`);
-  lines.push(`AllowedIPs = ${cidrList(allowedIps, 'allowedIps').join(', ')}`);
-  lines.push(`PersistentKeepalive = ${keepalive}`);
-  lines.push(`Endpoint = ${formatEndpoint(endpointHost, endpointPort)}`);
   return `${lines.join('\n')}\n`;
 };
 

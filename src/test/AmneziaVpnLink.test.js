@@ -13,6 +13,7 @@ const {
   qtUncompress,
 } = require('../lib/AmneziaVpnLink');
 
+const psk = Buffer.alloc(32, 3).toString('base64');
 const options = () => ({
   description: 'My phone',
   hostName: 'vpn.example.com',
@@ -40,11 +41,11 @@ const options = () => ({
     privateKey: 'client-private-key',
     publicKey: 'client-public-key',
     serverPublicKey: 'server-public-key',
-    presharedKey: 'preshared-key',
+    presharedKey: psk,
     allowedIps: ['0.0.0.0/0', '::/0'],
     persistentKeepalive: 25,
     mtu: 1280,
-    nativeConfig: '[Interface]\nPrivateKey = client-private-key\n\n[Peer]\nPublicKey = server-public-key',
+    nativeConfig: '[Interface]\nPrivateKey = client-private-key\n\n[Peer]\nPublicKey = server-public-key\nPresharedKey = ' + psk,
   },
 });
 
@@ -87,4 +88,14 @@ test('round-trips every AWG 3.x field through a vpn:// link', () => {
 test('rejects malformed vpn links', () => {
   assert.throws(() => decodeVpnLink('https://example.com'), /vpn:\/\//);
   assert.throws(() => decodeVpnLink('vpn://not+base64'), /base64url/);
+});
+
+test('vpn links reject missing or inconsistent PSKs including duplicate native fields', () => {
+  const input = options();
+  const { nativeConfig } = input.client;
+  for (const patch of [{ presharedKey: undefined }, { nativeConfig: '[Peer]' },
+    { presharedKey: Buffer.alloc(32, 4).toString('base64') },
+    { nativeConfig: nativeConfig + '\nPresharedKey = x' }]) {
+    assert.throws(() => createVpnLink({ ...input, client: { ...input.client, ...patch } }), /preshared/i);
+  }
 });

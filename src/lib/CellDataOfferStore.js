@@ -4,7 +4,7 @@ const { encodeStateText, parseStateText } = require('./PrivateStateText');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { AwgKeyManager, validateKey } = require('./AwgKeyManager');
+const { AwgKeyManager, validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { validateDataLinkDescriptor } = require('./CellDataLinkConfig');
 
 function validatePublicDataOffer(value) {
@@ -12,7 +12,7 @@ function validatePublicDataOffer(value) {
     || Object.keys(value).sort().join(',') !== 'descriptor,presharedKey,version'
     || value.version !== 1) throw new TypeError('Invalid public Cell data offer');
   const descriptor = validateDataLinkDescriptor(value.descriptor);
-  validateKey(value.presharedKey, 'cellDataPresharedKey');
+  validatePresharedKey(value.presharedKey, 'cellDataPresharedKey');
   return Object.freeze({ version: 1, descriptor, presharedKey: value.presharedKey });
 }
 

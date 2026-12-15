@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateCellSettings } = require('../lib/CellSettingsSchema');
 const key = n => Buffer.alloc(32, n).toString('base64');
-const client = () => ({ id: 'client-1', publicKey: key(1), address4: '10.8.0.2',
+const client = () => ({ id: 'client-1', publicKey: key(1), presharedKey: key(11), address4: '10.8.0.2',
   address6: 'fd42::2', networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: true,
   geoPolicy: { mode: 'block', countries: ['ru'] } });
 const schema = value => ({ schema: 1, clients: [value] });
@@ -38,5 +38,13 @@ test('duplicate identities and alternate spellings of IPv6 cannot bypass uniquen
     assert.throws(() => validateCellSettings({ schema: 1, clients: [client(), {
       ...client(), id: 'client-2', publicKey: key(2), address4: '10.8.0.3', address6: 'fd42::3', ...patch,
     }] }));
+  }
+});
+
+test('a Cell never accepts an assignment with absent or zero PSK', () => {
+  const missing = client();
+  delete missing.presharedKey;
+  for (const peer of [missing, { ...client(), presharedKey: key(0) }]) {
+    assert.throws(() => validateCellSettings({ schema: 1, clients: [peer] }), /fields|preshared/);
   }
 });

@@ -21,7 +21,7 @@ test('health probe uses persisted interface, internal address and port rather th
     server: { interfaceName: 'awg3', wanInterface: 'eth0', endpointHost: '198.51.100.9',
       listenPort: 55000, panelPort: server.address().port, privateKey: 'private', publicKey: 'public',
       address4: '127.0.0.1', ipv4Subnet: '127.0.0.0/24', profile: generateOfficialProfile() },
-    clients: [{ id: 'admin', name: 'Owner', networkGroup: 'home', enabled: true, address4: '127.0.0.2', privateKey: 'private', publicKey: 'public' }] });
+    clients: [{ id: 'admin', name: 'Owner', networkGroup: 'home', enabled: true, address4: '127.0.0.2', privateKey: 'private', publicKey: 'public', presharedKey: Buffer.alloc(32, 13).toString('base64') }] });
   const runner = async (file, args) => {
     assert.equal(file, 'awg'); assert.deepEqual(args, ['show', 'awg3', 'listen-port']); return { stdout: '55000\n' };
   };

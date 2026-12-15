@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const net = require('node:net');
-const { validateKey } = require('./AwgKeyManager');
+const { validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { privateAddress } = require('./CellTunnelControlTransport');
 const { verifyRegistration } = require('./CellRegistration');
 const { verifyAwgRegistration } = require('./CellAwgRegistration');
@@ -41,7 +41,7 @@ function validateRecord(value) {
   if (value.phase === 'closed') {
     if (value.temporaryPresharedKey !== null) invalid();
   } else {
-    try { validateKey(value.temporaryPresharedKey, 'temporaryPresharedKey'); }
+    try { validatePresharedKey(value.temporaryPresharedKey, 'temporaryPresharedKey'); }
     catch { invalid(); }
   }
   const base = ['version', 'id', 'status', 'phase', 'createdAt', 'expiresAt', 'secretHash',
@@ -60,7 +60,7 @@ function validateRecord(value) {
     base.push('requestId', 'cellKey', 'changedAt');
     if (Object.hasOwn(value, 'awgPublicKey') || Object.hasOwn(value, 'awgPresharedKey')) {
       try { validateKey(value.awgPublicKey, 'awgPublicKey');
-        validateKey(value.awgPresharedKey, 'awgPresharedKey'); }
+        validatePresharedKey(value.awgPresharedKey, 'awgPresharedKey'); }
       catch { invalid(); }
       base.push('awgPublicKey', 'awgPresharedKey');
     }

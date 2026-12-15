@@ -83,6 +83,7 @@ Under **Configuration backup**, you can download an encrypted archive and a sepa
 - Per-client Home/Guest isolation with compact full-tunnel profiles.
 - Independent IPv4/IPv6 permissions in Access settings, without re-importing profiles.
 - Recent-handshake state, interval-average receive/transmit rates, handshake and endpoint diagnostics without traffic history.
+- For each new profile, the panel uses `awg genpsk` to generate a separate random 256-bit `PresharedKey` (PSK). This adds a symmetric secret. Full post-quantum key agreement is not yet supported. Keep the `.conf` file, QR code and `vpn://` link private.
 - Requested AdGuard IPv4/IPv6 DNS defaults.
 - Automatic IPv6 ULA + scoped NAT66 when VPS IPv6 is usable.
 - Home-only mDNS and UPnP/SSDP discovery. UPnP IGD, NAT-PMP, PCP and every form of automatic port opening are intentionally unsupported. Visibility depends on client applications supporting multicast on the VPN interface.

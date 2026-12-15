@@ -1,7 +1,7 @@
 'use strict';
 
 const net = require('node:net');
-const { AwgKeyManager, validateKey } = require('./AwgKeyManager');
+const { AwgKeyManager, validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { renderInterfaceFields, validateProfile } = require('./Awg3Config');
 const { normalizeAwgConfig } = require('./CellAwgSnapshot');
 const { validEndpointHost } = require('./CellAwgEndpointHost');
@@ -88,7 +88,7 @@ async function renderDataControllerConfig({ privateKey, descriptor, cellPublicKe
   const link = validateDataLinkDescriptor(descriptor);
   validateKey(privateKey, 'dataControllerPrivateKey');
   validateKey(cellPublicKey, 'dataCellPublicKey');
-  validateKey(presharedKey, 'dataPresharedKey');
+  validatePresharedKey(presharedKey, 'dataPresharedKey');
   if (!keyManager || typeof keyManager.derivePublicKey !== 'function'
     || await keyManager.derivePublicKey(privateKey) !== link.controllerPublicKey
     || cellPublicKey === link.controllerPublicKey) {
@@ -108,7 +108,7 @@ function renderDataCellConfig({ privateKey, descriptor, presharedKey,
   remoteExit4 = false, remoteExit6 = false } = {}) {
   const link = validateDataLinkDescriptor(descriptor);
   validateKey(privateKey, 'dataCellPrivateKey');
-  validateKey(presharedKey, 'dataPresharedKey');
+  validatePresharedKey(presharedKey, 'dataPresharedKey');
   if (typeof remoteExit4 !== 'boolean' || typeof remoteExit6 !== 'boolean'
     || (remoteExit6 && !link.cellAddress6)) throw new TypeError('Invalid remote exit capabilities');
   const allowed = [cidr(link.controllerAddress4),

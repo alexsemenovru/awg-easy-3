@@ -35,7 +35,7 @@ const stateFixture = () => validateState({
     address4: '10.8.0.2',
     privateKey: 'admin-private',
     publicKey: 'admin-public',
-    presharedKey: 'admin-psk',
+    presharedKey: Buffer.alloc(32, 3).toString('base64'),
   }],
 });
 
@@ -108,7 +108,7 @@ test('Main starts with a retained Cell-entry profile before the Cell rejoins aft
   application.store.load = async () => validateState({ ...original, version: 4,
     clients: [...original.clients, { id: 'remote', name: 'Remote', networkGroup: 'guest',
       entryCellId: id, enabled: true, address4: '10.64.0.2',
-      privateKey: 'remote-private', publicKey: Buffer.alloc(32, 8).toString('base64') }] });
+      privateKey: 'remote-private', publicKey: Buffer.alloc(32, 8).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64') }] });
   const descriptor = { version: 1, endpointHost: 'cell.example.test', endpointPort: 51830,
     serverPublicKey: Buffer.alloc(32, 4).toString('base64'),
     address4: '10.64.0.1', ipv4Subnet: '10.64.0.0/24', profile: generateOfficialProfile() };

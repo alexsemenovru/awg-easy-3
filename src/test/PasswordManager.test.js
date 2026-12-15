@@ -37,7 +37,7 @@ const stateFixture = () => ({
     networkGroup: 'home',
     address4: '10.8.0.2',
     privateKey: 'client-private',
-    publicKey: 'client-public',
+    publicKey: 'client-public', presharedKey: Buffer.alloc(32, 13).toString('base64'),
   }],
 });
 

@@ -186,7 +186,7 @@ test('Cell applies a received signed route only after data offer and assignments
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const key = n => Buffer.alloc(32, n).toString('base64');
   const controller = identity(), cell = identity(), cellId = 'a'.repeat(32);
-  const assignment = { id: 'phone', publicKey: key(9), address4: '10.88.0.2',
+  const assignment = { id: 'phone', publicKey: key(9), presharedKey: key(19), address4: '10.88.0.2',
     networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: false,
     geoPolicy: { mode: 'off', countries: [] } };
   const offer = { version: 1, presharedKey: key(3), descriptor: {

@@ -89,6 +89,7 @@ sudo awg-easy-3 export-client "Home admin"
 - Home 客户端可访问面板及其他 Home 客户端；Guest 只能访问互联网。
 - 在“访问设置”中独立控制 IPv4/IPv6，无需重新导入配置。
 - 显示近期握手状态、采样间隔内的平均收发速率、握手和端点信息，不保存流量历史。
+- 面板使用 `awg genpsk` 为每个新配置生成独立的 256 位随机预共享密钥（`PresharedKey`，简称 PSK），提供额外的对称密钥保护。目前尚不支持完整的后量子密钥协商。请妥善保管 `.conf` 文件、二维码和 `vpn://` 链接。
 - 默认 AdGuard DNS：`94.140.14.14`、`94.140.15.15`、`2a10:50c0::ad1:ff`、`2a10:50c0::ad2:ff`。
 - VPS 支持 IPv6 时自动配置 ULA 和限定范围的 NAT66。
 - 仅为 Home 提供 mDNS 和 UPnP/SSDP 服务发现。明确不支持 UPnP IGD、NAT-PMP、PCP 以及任何自动开放或映射端口的功能。应用能否发现服务取决于客户端是否在 VPN 接口上支持组播。

@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { TextDecoder } = require('node:util');
 const { MAX_CLOCK_SKEW_MS } = require('./CellClock');
-const { validateKey } = require('./AwgKeyManager');
+const { validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { validatePermanentDescriptor } = require('./CellAwgPermanentDescriptor');
 
 const MAX_AGE_MS = 5 * 60 * 1000;
@@ -24,7 +24,7 @@ function requestMessage(request) {
     || !token(request.cellKey, 32) || !token(request.secret, 32)
     || !Number.isSafeInteger(request.issuedAt) || request.issuedAt < 0) invalid();
   try { validateKey(request.awgPublicKey, 'awgPublicKey');
-    validateKey(request.awgPresharedKey, 'awgPresharedKey'); }
+    validatePresharedKey(request.awgPresharedKey, 'awgPresharedKey'); }
   catch { invalid(); }
   return Buffer.from(JSON.stringify(['awg-easy-3/cell-awg-registration/v2',
     request.invitationId, request.requestId, request.controllerKey, request.cellKey,

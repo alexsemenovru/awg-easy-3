@@ -1,7 +1,7 @@
 'use strict';
 
 const net = require('node:net');
-const { AwgKeyManager, validateKey } = require('./AwgKeyManager');
+const { AwgKeyManager, validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { renderInterfaceFields } = require('./Awg3Config');
 const { normalizeAwgConfig } = require('./CellAwgSnapshot');
 const { validatePermanentDescriptor } = require('./CellAwgPermanentDescriptor');
@@ -32,7 +32,7 @@ async function renderPermanentServerConfig({ privateKey, descriptor, peers,
       throw new TypeError('Invalid or duplicate permanent AWG peer');
     }
     validateKey(peer.awgPublicKey, 'cellAwgPublicKey');
-    validateKey(peer.awgPresharedKey, 'cellAwgPresharedKey');
+    validatePresharedKey(peer.awgPresharedKey, 'cellAwgPresharedKey');
     addresses.add(peer.cellAddress); keys.add(peer.awgPublicKey);
     return { key: peer.awgPublicKey,
       text: `\n[Peer]\nPublicKey = ${peer.awgPublicKey}\nPresharedKey = ${peer.awgPresharedKey}\n`
@@ -58,7 +58,7 @@ function renderPermanentCellConfig(connection, resolvedEndpointHost) {
     throw new TypeError('Literal permanent AWG endpoint required');
   }
   validateKey(connection.permanent.privateKey, 'cellPrivateKey');
-  validateKey(connection.permanent.presharedKey, 'cellPresharedKey');
+  validatePresharedKey(connection.permanent.presharedKey, 'cellPresharedKey');
   const config = `[Interface]\nPrivateKey = ${connection.permanent.privateKey}\n`
     + `${renderInterfaceFields(path.profile)}\n`
     + `\n[Peer]\nPublicKey = ${path.serverPublicKey}\n`

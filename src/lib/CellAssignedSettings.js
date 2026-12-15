@@ -1,5 +1,6 @@
 'use strict';
 
+const { validatePresharedKey } = require('./AwgKeyManager');
 const { validateState, CELL_STATE_VERSION } = require('./StateStore');
 const { validateCellSettings } = require('./CellSettingsSchema');
 const { validateCellUserDescriptor } = require('./CellUserDescriptor');
@@ -12,7 +13,7 @@ function assignmentFromClient(client) {
   const traffic = clientTraffic(client, { ipv6Available: Boolean(client.address6) });
   return { id: client.id, publicKey: client.publicKey,
     address4: client.address4, ...(client.address6 ? { address6: client.address6 } : {}),
-    ...(client.presharedKey ? { presharedKey: client.presharedKey } : {}),
+    presharedKey: validatePresharedKey(client.presharedKey),
     networkGroup: client.networkGroup, ipv4Enabled: traffic.ipv4Enabled,
     ipv6Enabled: traffic.ipv6Enabled, geoPolicy: normalizeGeoPolicy(client.geoPolicy) };
 }
@@ -21,7 +22,7 @@ function assignmentFingerprint(assignment) {
   const value = validateCellSettings({ schema: 1, clients: [assignment] }).clients[0];
   return crypto.createHash('sha256').update(JSON.stringify([
     value.id, value.publicKey, value.address4, value.address6 ?? null,
-    value.presharedKey ?? null, value.networkGroup, value.ipv4Enabled,
+    value.presharedKey, value.networkGroup, value.ipv4Enabled,
     value.ipv6Enabled, value.geoPolicy.mode, value.geoPolicy.countries,
   ])).digest('hex');
 }

@@ -9,7 +9,7 @@ const key = n => Buffer.alloc(32, n).toString('base64');
 const fixture = () => ({ server: { interfaceName: 'awg0', wanInterface: 'eth0', privateKey: key(1),
   address4: '10.8.0.1', ipv4Subnet: '10.8.0.0/24', address6: 'fd42::1', ipv6Subnet: 'fd42::/64',
   ipv6Mode: 'nat66', listenPort: 54321, profile: generateOfficialProfile() },
-  settings: { schema: 1, clients: [{ id: 'guest', publicKey: key(2), address4: '10.8.0.2',
+  settings: { schema: 1, clients: [{ id: 'guest', publicKey: key(2), presharedKey: key(12), address4: '10.8.0.2',
     address6: 'fd42::2', ipv4Enabled: true, ipv6Enabled: true, networkGroup: 'guest',
     geoPolicy: { mode: 'off', countries: [] } }] } });
 

@@ -26,7 +26,7 @@ async function fixture(t) {
       ipv6Subnet: 'fd35:e03:5563::/64', ipv6Mode: 'nat66', profile: generateOfficialProfile() },
     clients: [{ id: 'admin', name: 'Миша', networkGroup: 'home', enabled: true,
       address4: '10.8.0.2', address6: 'fd35:e03:5563::2', privateKey: 'retained-client-secret',
-      publicKey: 'retained-client-public', presharedKey: 'retained-client-psk' }] };
+      publicKey: 'retained-client-public', presharedKey: Buffer.alloc(32, 13).toString('base64') }] };
   await new StateStore(path.join(panel, 'state.json')).save(state);
   const options = { panelDirectory: panel, files: [{ area: 'panel', name: 'state.json' }],
     withQuiesced: work => work(), now: () => 123456 };

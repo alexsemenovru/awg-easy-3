@@ -17,7 +17,7 @@ const state = () => ({ version: 4, auth: { passwordHash: 'hash', sessionSecret: 
     profile: generateOfficialProfile() },
   clients: [
     { id: 'home-admin', name: 'Owner', networkGroup: 'home', enabled: true,
-      address4: '10.8.0.2', privateKey: key(5), publicKey: key(6) },
+      address4: '10.8.0.2', privateKey: key(5), publicKey: key(6), presharedKey: key(16) },
     { id: 'friend', name: 'Friend', entryCellId: cellId, networkGroup: 'guest', enabled: true,
       address4: '10.64.0.2', privateKey: key(7), publicKey: key(8), presharedKey: key(9),
       geoPolicy: { mode: 'block', countries: ['RU'] } },

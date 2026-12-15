@@ -96,7 +96,7 @@ test('Main assembly verifies the persisted user interface and ports before any m
       listenPort: 51820, panelPort: 51821, endpointHost: 'vpn.example.org',
       profile: generateOfficialProfile() },
     clients: [{ id: 'home', name: 'Home', enabled: true, networkGroup: 'home',
-      address4: '10.8.0.2', privateKey: 'private', publicKey: 'public' }] };
+      address4: '10.8.0.2', privateKey: 'private', publicKey: 'public', presharedKey: Buffer.alloc(32, 13).toString('base64') }] };
   const store = new StateStore(userStateFile);
   let preparations = 0;
   const open = () => openMainBootstrapInstallationHost({ ...options(), userStateFile,
@@ -175,9 +175,9 @@ test('Main reconciles persisted client assignments into idempotent signed Cell r
       profile: generateOfficialProfile() },
     clients: [
       { id: 'home', name: 'Owner', networkGroup: 'home', enabled: true,
-        address4: '10.8.0.2', privateKey: key(3), publicKey: key(4) },
+        address4: '10.8.0.2', privateKey: key(3), publicKey: key(4), presharedKey: key(14) },
       { id: 'remote', name: 'Friend', networkGroup: 'guest', enabled: true,
-        entryCellId: id, address4: '10.64.0.2', privateKey: key(5), publicKey: key(6) },
+        entryCellId: id, address4: '10.64.0.2', privateKey: key(5), publicKey: key(6), presharedKey: key(16) },
     ] };
   const store = new StateStore(userStateFile);
   await store.save(state);
@@ -224,7 +224,7 @@ test('Main prepares one immutable Cell data offer from pinned announcements and 
       listenPort: 51820, panelPort: 51821, endpointHost: 'main.example.test',
       profile: generateOfficialProfile() },
     clients: [{ id: 'home', name: 'Owner', networkGroup: 'home', enabled: true,
-      address4: '10.8.0.2', privateKey: key(3), publicKey: key(4) }] });
+      address4: '10.8.0.2', privateKey: key(3), publicKey: key(4), presharedKey: key(14) }] });
   const reservations = [], staged = [], activated = [];
   let live = false;
   const host = await openMainBootstrapInstallationHost({ ...options(),

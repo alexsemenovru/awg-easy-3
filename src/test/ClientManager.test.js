@@ -39,7 +39,7 @@ const initialState = () => validateState({
     address4: '10.8.0.2',
     privateKey: 'admin-private',
     publicKey: 'admin-public',
-    presharedKey: 'admin-psk',
+    presharedKey: Buffer.alloc(32, 3).toString('base64'),
   }],
 });
 
@@ -54,7 +54,7 @@ const fixture = () => {
     applier: { apply: async (input) => { applications.push(input); } },
     keyManager: {
       generatePeerKeys: async () => ({
-        privateKey: 'guest-private', publicKey: 'guest-public', presharedKey: 'guest-psk',
+        privateKey: 'guest-private', publicKey: 'guest-public', presharedKey: Buffer.alloc(32, 4).toString('base64'),
       }),
     },
     idGenerator: () => 'new-client',
@@ -90,7 +90,7 @@ test('Cell retirement disables its profiles without moving them to another exit 
   await manager.updateClient(guest.client.id, { exitNodeId: cellId });
   manager.idGenerator = () => 'country-route-client';
   manager.keyManager.generatePeerKeys = async () => ({
-    privateKey: 'country-private', publicKey: 'country-public', presharedKey: 'country-psk',
+    privateKey: 'country-private', publicKey: 'country-public', presharedKey: Buffer.alloc(32, 5).toString('base64'),
   });
   manager.geoDatabase = () => ({ RU: { ipv4: ['192.0.2.0/24'], ipv6: [] } });
   const countryClient = await manager.createClient({ name: 'Country route' });
@@ -272,7 +272,7 @@ test('restores the previous runtime when state persistence fails', async () => {
     applier: { apply: async (input) => { applications.push(input); } },
     keyManager: {
       generatePeerKeys: async () => ({
-        privateKey: 'guest-private', publicKey: 'guest-public', presharedKey: 'guest-psk',
+        privateKey: 'guest-private', publicKey: 'guest-public', presharedKey: Buffer.alloc(32, 4).toString('base64'),
       }),
     },
     idGenerator: () => 'new-client',

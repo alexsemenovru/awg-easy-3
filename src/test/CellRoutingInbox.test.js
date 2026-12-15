@@ -12,7 +12,7 @@ const { CellRoutingInbox } = require('../lib/CellRoutingInbox');
 
 const cellId = 'a'.repeat(32);
 const key = n => Buffer.alloc(32, n).toString('base64');
-const assignment = { id: 'phone', publicKey: key(1), address4: '10.88.0.2',
+const assignment = { id: 'phone', publicKey: key(1), presharedKey: key(11), address4: '10.88.0.2',
   networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: false,
   geoPolicy: { mode: 'off', countries: [] } };
 function view(exit = 'main') {

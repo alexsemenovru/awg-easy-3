@@ -429,3 +429,14 @@ test('prepared Main reconstructs fresh real AWG bootstrap/control journals and r
     assert.deepEqual((await host.bootstrap.lifecycle.load()).spec.owner, first.spec.owner);
     assert.equal((await host.bootstrapStore.read()).invitations.filter(item => item.status === 'consumed').length, 2);
   });
+
+test('restore rejects a correctly hashed snapshot with a missing or disabled client PSK', async () => {
+  const snapshot = await fixture();
+  for (const presharedKey of [undefined, Buffer.alloc(32).toString('base64')]) {
+    rewrite(snapshot, 'panel/state.json', state => {
+      state.clients[0].presharedKey = presharedKey;
+      return state;
+    });
+    await assert.rejects(validateBackupConfiguration(snapshot), /snapshot|preshared/i);
+  }
+});

@@ -10,7 +10,7 @@ function fixture() {
   clients: [{ entry: 'cell', exit: 'main', assignment: { id: 'phone', publicKey: key(1), presharedKey: key(2),
     address4: '10.88.0.2', address6: 'fd88::2', networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: true,
     geoPolicy: { mode: 'off', countries: [] } } },
-  { entry: 'main', exit: 'main', assignment: { id: 'desktop', publicKey: key(3),
+  { entry: 'main', exit: 'main', assignment: { id: 'desktop', publicKey: key(3), presharedKey: key(13),
     address4: '10.88.0.3', address6: 'fd88::3', networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: true,
     geoPolicy: { mode: 'off', countries: [] } } }] };
 }

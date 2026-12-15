@@ -35,7 +35,7 @@ const fixture = () => ({
       address4: '10.8.0.2',
       privateKey: 'admin-private-key',
       publicKey: 'admin-public-key',
-      presharedKey: 'admin-psk',
+      presharedKey: Buffer.alloc(32, 3).toString('base64'),
     },
     {
       id: 'guest',
@@ -45,13 +45,23 @@ const fixture = () => ({
       address4: '10.8.0.3',
       privateKey: 'guest-private-key',
       publicKey: 'guest-public-key',
-      presharedKey: 'guest-psk',
+      presharedKey: Buffer.alloc(32, 4).toString('base64'),
     },
   ],
 });
 
 test('builds server, firewall, native client and vpn-link artifacts together', () => {
-  const artifacts = buildAwgArtifacts(fixture());
+  const input = fixture();
+  const artifacts = buildAwgArtifacts(input);
+  const keys = config => config.split('\n').filter(line => line.startsWith('PresharedKey = '));
+  assert.deepEqual(keys(artifacts.serverConfig), input.clients.map(c => 'PresharedKey = ' + c.presharedKey));
+  for (const client of input.clients) {
+    const { nativeConfig, vpnLink } = artifacts.clientArtifacts[client.id];
+    const payload = JSON.parse(decodeVpnLink(vpnLink).containers[0].awg.last_config);
+    assert.deepEqual(keys(nativeConfig), ['PresharedKey = ' + client.presharedKey]);
+    assert.equal(payload.psk_key, client.presharedKey);
+    assert.equal(payload.config, nativeConfig);
+  }
   assert.match(artifacts.serverConfig, /# Admin phone/);
   assert.match(artifacts.serverConfig, /# Guest phone/);
   assert.match(artifacts.nftables, /elements = \{ 10\.8\.0\.2 \}/);

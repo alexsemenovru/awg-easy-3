@@ -2,6 +2,7 @@
 
 const zlib = require('node:zlib');
 
+const { validatePresharedKey } = require('./AwgKeyManager');
 const { validateProfile } = require('./Awg3Config');
 
 const AWG_CONTAINER = 'amnezia-awg';
@@ -116,11 +117,16 @@ const buildAmneziaPayload = ({
     ...profileToAmneziaFields(profile),
   };
 
+  lastConfig.psk_key = validatePresharedKey(client.presharedKey, 'client.presharedKey');
   const nativeConfig = optionalString(client.nativeConfig, 'client.nativeConfig');
-  if (nativeConfig) lastConfig.config = nativeConfig;
-
-  const psk = optionalString(client.presharedKey, 'client.presharedKey');
-  if (psk) lastConfig.psk_key = psk;
+  if (nativeConfig) {
+    // Both representations in the same vpn:// link must describe the same peer.
+    const keys = nativeConfig.split(/\r?\n/).filter(line => /^\s*PresharedKey\s*=/i.test(line));
+    if (keys.length !== 1 || keys[0].slice(keys[0].indexOf('=') + 1).trim() !== lastConfig.psk_key) {
+      throw new TypeError('Inconsistent client PresharedKey');
+    }
+    lastConfig.config = nativeConfig;
+  }
 
   return {
     description: requireString(description, 'description'),

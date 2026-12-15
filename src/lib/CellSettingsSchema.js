@@ -1,4 +1,6 @@
 'use strict';
+
+const { validatePresharedKey } = require('./AwgKeyManager');
 const { NETWORK_GROUPS } = require('./NetworkGroups');
 
 const net = require('node:net');
@@ -26,11 +28,11 @@ function validateCellSettings(input) {
   const keys = new Set();
   const addresses = new Set();
   const clients = input.clients.map(client => {
-    exact(client, ['id', 'publicKey', 'address4', 'networkGroup', 'ipv4Enabled', 'ipv6Enabled', 'geoPolicy'],
-      ['address6', 'presharedKey']);
+    exact(client, ['id', 'publicKey', 'presharedKey', 'address4', 'networkGroup', 'ipv4Enabled', 'ipv6Enabled', 'geoPolicy'],
+      ['address6']);
+    validatePresharedKey(client.presharedKey);
     if (typeof client.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(client.id)
       || ids.has(client.id) || !vpnKey(client.publicKey) || keys.has(client.publicKey)
-      || (client.presharedKey !== undefined && !vpnKey(client.presharedKey))
       || !NETWORK_GROUPS.includes(client.networkGroup)
       || typeof client.ipv4Enabled !== 'boolean' || typeof client.ipv6Enabled !== 'boolean') {
       throw new TypeError('Invalid cell client assignment');

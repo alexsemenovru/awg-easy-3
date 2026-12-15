@@ -142,7 +142,8 @@ async function main() {
       panelPort: 51821, endpointHost: endpoint, profile: generateOfficialProfile() },
     clients: [{ id: 'synthetic-home', name: 'Synthetic Home', enabled: true,
       networkGroup: 'home', address4: '10.8.0.2',
-      privateKey: Buffer.alloc(32, 47).toString('base64'), publicKey: Buffer.alloc(32, 48).toString('base64') }],
+      privateKey: Buffer.alloc(32, 47).toString('base64'), publicKey: Buffer.alloc(32, 48).toString('base64'),
+      presharedKey: await new AwgKeyManager().generatePresharedKey() }],
   });
   ip(['netns', 'add', 'awgmain']);
   ip(['netns', 'add', 'awgcell']);
@@ -182,7 +183,7 @@ async function main() {
   ip(['-n', 'awgcell', 'link', 'set', 'awgforeign2', 'up']);
   ip(['netns', 'exec', 'awgcell', 'nft', 'add', 'table', 'inet', 'foreign_keep']);
   const userKeys = await new AwgKeyManager().generateKeyPair();
-  const deviceKeys = await new AwgKeyManager().generateKeyPair();
+  const deviceKeys = await new AwgKeyManager().generatePeerKeys();
   const userProfile = generateOfficialProfile();
   fs.writeFileSync(path.join(cellDir, 'cell-server.json'), JSON.stringify({
     interfaceName: 'awgcellu8', wanInterface: 'veth-cell',
@@ -290,7 +291,7 @@ async function main() {
     try {
       await recovered.ready;
       const assigned = JSON.stringify({ schema: 1,
-        clients: [{ id: 'synthetic-device', publicKey: deviceKeys.publicKey,
+        clients: [{ id: 'synthetic-device', publicKey: deviceKeys.publicKey, presharedKey: deviceKeys.presharedKey,
           address4: '10.88.8.2', networkGroup: 'guest', ipv4Enabled: true,
           ipv6Enabled: false, geoPolicy: { mode: 'off', countries: [] } }] });
       fs.writeFileSync(path.join(mainDir, 'desired-payload.json'), assigned,
@@ -307,7 +308,7 @@ async function main() {
       stage = 'synthetic-user-traffic';
       fs.writeFileSync(path.join(deviceDir, 'awgdevice8.conf'),
         `[Interface]\nPrivateKey = ${deviceKeys.privateKey}\nAddress = 10.88.8.2/32\n`
-        + `${renderInterfaceFields(userProfile)}\n[Peer]\nPublicKey = ${userKeys.publicKey}\n`
+        + `${renderInterfaceFields(userProfile)}\n[Peer]\nPublicKey = ${userKeys.publicKey}\nPresharedKey = ${deviceKeys.presharedKey}\n`
         + 'AllowedIPs = 198.51.100.1/32\nEndpoint = 198.51.100.5:51830\nPersistentKeepalive = 5\n',
       { flag: 'wx', mode: 0o600 });
       ip(['netns', 'exec', 'awgdevice', 'awg-quick', 'up', path.join(deviceDir, 'awgdevice8.conf')]);

@@ -14,7 +14,7 @@ const topology = () => ({ version: 1,
     { id: 'cell', role: 'cell', ipv4: true, ipv6: true }],
   links: [{ a: 'main', b: 'cell', ipv4: true, ipv6: true }],
   clients: [{ entry: 'main', exit: 'main', geoRoute: { mode: 'include', countries: ['RU'], exitNodeId: 'cell' },
-    assignment: { id: 'phone', address4: '10.8.0.2', publicKey: Buffer.alloc(32, 1).toString('base64'),
+    assignment: { id: 'phone', address4: '10.8.0.2', publicKey: Buffer.alloc(32, 1).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64'),
       networkGroup: 'home', ipv4Enabled: true, ipv6Enabled: false, geoPolicy: { mode: 'off', countries: [] } } }] });
 const database = { RU: { ipv4: ['203.0.113.0/24'], ipv6: [] } };
 

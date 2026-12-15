@@ -4,7 +4,6 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { validateSnapshot } = require('./BackupSnapshot');
 const { validateState } = require('./StateStore');
-const { validateKey } = require('./AwgKeyManager');
 const { deriveAwgPublicKey } = require('./CellAwgConnectionStore');
 const { validateControlIdentity } = require('./ControlIdentityStore');
 const { validateBootstrapState } = require('./CellAwgBootstrapStore');
@@ -63,7 +62,6 @@ async function validateBackupConfiguration(input) {
   if (deriveAwgPublicKey(state.server.privateKey) !== state.server.publicKey) fail();
   for (const client of state.clients) {
     if (deriveAwgPublicKey(client.privateKey) !== client.publicKey) fail();
-    validateKey(client.presharedKey, 'backupClientPresharedKey');
   }
   if (![...files.keys()].some(name => name.startsWith('main/'))) {
     if (state.clients.some(client => client.entryCellId || client.exitNodeId && client.exitNodeId !== 'main' || client.geoRoute?.exitNodeId && client.geoRoute.exitNodeId !== 'main')) fail();

@@ -24,7 +24,7 @@ test('renders an AWG 3.1 server without firewall shell hooks', () => {
     peers: [{
       name: 'Phone',
       publicKey: 'client-public-key',
-      presharedKey: 'preshared-key',
+      presharedKey: Buffer.alloc(32, 3).toString('base64'),
       allowedIps: ['10.8.0.2/32', '2001:db8:42::2/128'],
     }],
   });
@@ -43,7 +43,7 @@ test('renders a dual-stack AmneziaVPN client with requested DNS defaults', () =>
     dnsPolicy: buildDnsPolicy({ serverHasIPv6: true }),
     profile: profile(),
     serverPublicKey: 'server-public-key',
-    presharedKey: 'preshared-key',
+    presharedKey: Buffer.alloc(32, 3).toString('base64'),
     allowedIps: ['0.0.0.0/0', '::/0'],
     endpointHost: '2001:db8::10',
     endpointPort: 51820,
@@ -62,10 +62,12 @@ test('rejects newline injection in keys and endpoint hosts', () => {
     dnsPolicy: buildDnsPolicy(),
     profile: profile(),
     serverPublicKey: 'server-public-key',
+    presharedKey: Buffer.alloc(32, 13).toString('base64'),
     allowedIps: ['0.0.0.0/0'],
     endpointHost: 'vpn.example.com',
     endpointPort: 51820,
   };
+  assert.throws(() => renderClientConfig({ ...base, presharedKey: undefined }), /preshared/i);
   assert.throws(() => renderClientConfig({ ...base, privateKey: 'key\nPostUp = evil' }), /single-line/);
   assert.throws(() => renderClientConfig({ ...base, endpointHost: 'vpn.example.com\nPostUp=evil' }), /single-line/);
 });

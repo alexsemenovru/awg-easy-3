@@ -36,10 +36,11 @@ async function main() {
   const privateKey = run('awg', ['genkey']);
   const clientPrivate = run('awg', ['genkey']);
   const clientKey = run('awg', ['pubkey'], clientPrivate + '\n');
+  const presharedKey = run('awg', ['genpsk']);
   const server = { interfaceName: 'awgcelltest', wanInterface: 'wan-test', privateKey,
     address4: '10.88.0.1', ipv4Subnet: '10.88.0.0/24', address6: 'fd88::1', ipv6Subnet: 'fd88::/64',
     ipv6Mode: 'nat66', listenPort: 54321, profile: generateOfficialProfile() };
-  const settings = { schema: 1, clients: [{ id: 'test', publicKey: clientKey, address4: '10.88.0.2',
+  const settings = { schema: 1, clients: [{ id: 'test', publicKey: clientKey, presharedKey, address4: '10.88.0.2',
     address6: 'fd88::2', networkGroup: 'guest', ipv4Enabled: true, ipv6Enabled: true,
     geoPolicy: { mode: 'off', countries: [] } }] };
   const runtimeDirectory = '/tmp/cell-runtime';
@@ -51,7 +52,7 @@ async function main() {
   assert.throws(() => run('nft', ['list', 'table', 'inet', 'awg_easy_3_cell_guard']));
   console.log('PASS real AWG start and headless firewall');
 
-  const clientConfig = renderClientConfig({ privateKey: clientPrivate, addresses: ['10.88.0.2/32', 'fd88::2/128'],
+  const clientConfig = renderClientConfig({ privateKey: clientPrivate, presharedKey, addresses: ['10.88.0.2/32', 'fd88::2/128'],
     dnsPolicy: { servers: ['192.0.2.1'] }, profile: server.profile, serverPublicKey: run('awg', ['pubkey'], privateKey + '\n'),
     allowedIps: ['198.51.100.2/32', 'fd99::2/128'], endpointHost: '192.0.2.1', endpointPort: 54321 });
   await fs.writeFile('/tmp/client.conf', clientConfig.split('\n').filter(line => !/^(Address|DNS|MTU)\s*=/.test(line)).join('\n'), { mode: 0o600 });

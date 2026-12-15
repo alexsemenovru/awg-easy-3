@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { TextDecoder } = require('node:util');
-const { AwgKeyManager, validateKey } = require('./AwgKeyManager');
+const { AwgKeyManager, validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { validateProfile } = require('./Awg3Config');
 const { privateAddress } = require('./CellTunnelControlTransport');
 const { validatePermanentDescriptor } = require('./CellAwgPermanentDescriptor');
@@ -47,7 +47,7 @@ function validatePayload(value) {
   try {
     validateKey(value.serverPublicKey, 'serverPublicKey');
     validateKey(value.temporaryPrivateKey, 'temporaryPrivateKey');
-    validateKey(value.temporaryPresharedKey, 'temporaryPresharedKey');
+    validatePresharedKey(value.temporaryPresharedKey, 'temporaryPresharedKey');
     const profile = validateProfile(value.profile);
     if (Object.keys(value.profile).sort().join(',') !== Object.keys(profile).sort().join(',')) invalid();
     return { version: 2, kind: 'cell-awg-invitation', id: value.id,

@@ -57,3 +57,10 @@ test('permanent cell config brackets a public IPv6 endpoint', () => {
     controllerPath: { ...f.descriptor, endpointHost: '2001:db8::1' } });
   assert.match(cell.config, /Endpoint = \[2001:db8::1\]:53084/);
 });
+
+test('neither side of the permanent AWG link accepts a zero PSK', async () => {
+  const { privateKey, descriptor, cell, peer, keyManager } = fixture();
+  peer.awgPresharedKey = cell.permanent.presharedKey = Buffer.alloc(32).toString('base64');
+  await assert.rejects(renderPermanentServerConfig({ privateKey, descriptor, peers: [peer], keyManager }), /preshared/);
+  assert.throws(() => renderPermanentCellConfig(cell, '203.0.113.25'), /preshared/);
+});

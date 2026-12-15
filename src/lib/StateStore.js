@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+const { validatePresharedKey } = require('./AwgKeyManager');
 const { validateProfile } = require('./Awg3Config');
 const { normalizeClientPolicy } = require('./ClientPolicy');
 const { isHomeGroup } = require('./NetworkGroups');
@@ -164,7 +165,7 @@ const validateState = (input) => {
       address6: optionalString(inputClient.address6, `clients[${index}].address6`),
       privateKey: requiredString(inputClient.privateKey, `clients[${index}].privateKey`),
       publicKey: requiredString(inputClient.publicKey, `clients[${index}].publicKey`),
-      presharedKey: optionalString(inputClient.presharedKey, `clients[${index}].presharedKey`),
+      presharedKey: validatePresharedKey(inputClient.presharedKey, `clients[${index}].presharedKey`),
       ...clientTraffic(inputClient, {
         ipv6Available: Boolean(inputClient.address6 && (entryCellId
           || server.address6 && server.ipv6Subnet)),

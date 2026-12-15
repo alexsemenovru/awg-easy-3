@@ -11,7 +11,7 @@ const { signRoutingAck } = require('../lib/CellRoutingAck');
 const { CellRoutingOutbox } = require('../lib/CellRoutingOutbox');
 
 const cellId = 'a'.repeat(32);
-const assignment = { id: 'phone', publicKey: Buffer.alloc(32, 1).toString('base64'),
+const assignment = { id: 'phone', publicKey: Buffer.alloc(32, 1).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64'),
   address4: '10.88.0.2', networkGroup: 'home', ipv4Enabled: true,
   ipv6Enabled: false, geoPolicy: { mode: 'off', countries: [] } };
 const topology = exit => ({ version: 1,

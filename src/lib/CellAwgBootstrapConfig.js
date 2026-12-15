@@ -1,7 +1,7 @@
 'use strict';
 
 const net = require('node:net');
-const { validateKey } = require('./AwgKeyManager');
+const { validateKey, validatePresharedKey } = require('./AwgKeyManager');
 const { renderInterfaceFields } = require('./Awg3Config');
 const { normalizeAwgConfig } = require('./CellAwgSnapshot');
 const { decodeAwgBootstrapInvitation } = require('./CellAwgBootstrapInvitation');
@@ -38,7 +38,7 @@ function renderBootstrapServerConfig({ privateKey, listenPort, controllerAddress
       throw new TypeError('Invalid or duplicate bootstrap peer');
     }
     validateKey(peer.temporaryPublicKey, 'temporaryPublicKey');
-    validateKey(peer.temporaryPresharedKey, 'temporaryPresharedKey');
+    validatePresharedKey(peer.temporaryPresharedKey, 'temporaryPresharedKey');
     usedKeys.add(peer.temporaryPublicKey); usedAddresses.add(peer.cellAddress);
     return { key: peer.temporaryPublicKey,
       text: `[Peer]\nPublicKey = ${peer.temporaryPublicKey}\nPresharedKey = ${peer.temporaryPresharedKey}\nAllowedIPs = ${cidr(peer.cellAddress)}` };

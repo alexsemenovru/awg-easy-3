@@ -42,7 +42,7 @@ const fixture = () => ({
     address4: '10.8.0.2',
     privateKey: 'admin-private-key',
     publicKey: 'admin-public-key',
-    presharedKey: 'admin-psk',
+    presharedKey: Buffer.alloc(32, 3).toString('base64'),
   }],
 });
 
@@ -151,4 +151,13 @@ test('reports corrupted JSON without replacing it', async (t) => {
   const store = new StateStore(filePath);
   await assert.rejects(() => store.load(), /not valid JSON/);
   assert.equal(await fs.readFile(filePath, 'utf8'), '{broken');
+});
+
+test('legacy profiles keep their original PSK and invalid ones never silently downgrade', () => {
+  const input = fixture();
+  assert.equal(validateState(input).clients[0].presharedKey, input.clients[0].presharedKey);
+  for (const presharedKey of [null, undefined, ' ', 'invalid', Buffer.alloc(32).toString('base64')]) {
+    input.clients[0].presharedKey = presharedKey;
+    assert.throws(() => validateState(input), /clients\[0\]\.presharedKey/);
+  }
 });
