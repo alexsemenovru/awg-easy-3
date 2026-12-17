@@ -117,16 +117,18 @@ const buildAmneziaPayload = ({
     ...profileToAmneziaFields(profile),
   };
 
-  lastConfig.psk_key = validatePresharedKey(client.presharedKey, 'client.presharedKey');
+  const psk = validatePresharedKey(client.presharedKey, 'client.presharedKey');
   const nativeConfig = optionalString(client.nativeConfig, 'client.nativeConfig');
   if (nativeConfig) {
     // Both representations in the same vpn:// link must describe the same peer.
     const keys = nativeConfig.split(/\r?\n/).filter(line => /^\s*PresharedKey\s*=/i.test(line));
-    if (keys.length !== 1 || keys[0].slice(keys[0].indexOf('=') + 1).trim() !== lastConfig.psk_key) {
+    if (keys.length !== 1 || keys[0].slice(keys[0].indexOf('=') + 1).trim() !== psk) {
       throw new TypeError('Inconsistent client PresharedKey');
     }
     lastConfig.config = nativeConfig;
   }
+  // Keep the serialized field order stable for existing compressed vpn:// exports.
+  lastConfig.psk_key = psk;
 
   return {
     description: requireString(description, 'description'),

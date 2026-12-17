@@ -67,6 +67,7 @@ test('builds the official third-party AWG container shape', () => {
   const lastConfig = JSON.parse(payload.containers[0].awg.last_config);
   assert.equal(lastConfig.HeaderProtectionKey, input.profile.headerProtectionKey);
   assert.equal(lastConfig.config, input.client.nativeConfig);
+  assert.deepEqual(Object.keys(lastConfig).slice(-2), ['config', 'psk_key']);
   assert.equal(lastConfig.client_ip, '10.8.0.2/32, fd00::2/128');
 });
 
