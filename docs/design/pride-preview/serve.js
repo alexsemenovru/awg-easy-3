@@ -18,7 +18,7 @@ const localFiles = new Map([
 ]);
 
 const inlineLogo = async (prefix, className = '') => {
-  const svg = await fs.readFile(path.join(__dirname, 'logo.svg'), 'utf8');
+  const svg = await fs.readFile(path.resolve(__dirname, '../../../assets/awg-easy-3-logo.svg'), 'utf8');
   return svg
     .replace('role="img" aria-labelledby="mark-title"', `class="${className}" aria-hidden="true" focusable="false"`)
     .replace(/id="([^"]+)"/g, `id="${prefix}-$1"`)
