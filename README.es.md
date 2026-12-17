@@ -15,6 +15,8 @@ Un panel Docker sencillo para **AmneziaWG 3.x**. Es un fork independiente y no c
 - Controle IPv4/IPv6 por cliente, consulte diagnósticos e instale o actualice mediante comandos sencillos.
 - Las [Celdas](#nodo-principal-y-celdas) ofrecen puntos adicionales de entrada a la VPN y salida a Internet. Un Nodo principal permite administrar los perfiles y las rutas desde un solo panel.
 
+[Escritorio](assets/screenshot.png) · [Móvil](assets/screenshot-mobile.png) · [Eliminación de una celda](assets/screenshot-cells.png)
+
 ## Instalación y primer acceso
 
 El servidor necesita Linux nativo en una VPS `amd64`, `/dev/net/tun`, acceso root, un gestor de paquetes compatible y un puerto UDP entrante disponible. El instalador usa TUN, reenvío de paquetes y nftables de Linux. FreeBSD, OpenBSD, NetBSD, macOS y WSL no se admiten. Si hace falta, el instalador incorpora Docker Engine, Docker Compose v2, iproute2 y nftables desde los repositorios de la distribución. Para la próxima versión está prevista una opción de instalación con Podman sin root.
@@ -130,6 +132,12 @@ En AWG‑Easy 3, una Celda puede aceptar conexiones VPN y servir como salida a I
 Puedes desplegar el Nodo principal y las Celdas en VPS con Linux de los proveedores que elijas. Al crear un perfil, puedes elegir por separado **a qué servidor se conecta el usuario** y **por qué servidor sale a Internet**. Desde el panel puedes cambiar la salida de un perfil que ya hayas entregado.
 
 Si una parte del tráfico necesita otra salida, se puede crear una regla GeoIP por perfil. La regla puede abarcar varios países con una misma salida. El resto del tráfico usa la salida predeterminada del perfil.
+
+### Acceso de las celdas y puertos en v1.0.2 (vista previa)
+
+Sin celdas ni invitaciones vigentes, el panel sigue disponible y los servicios de las celdas dejan de escuchar en la red. Se activan al emitir una invitación. Los permisos del cortafuegos pueden permanecer. El registro, el control y los datos necesitan puertos UDP adicionales. El descubrimiento y la retransmisión utilizan UDP y TCP. Los números dependen de la instalación.
+
+Se puede cancelar una invitación sin usar. **Eliminar celda** desactiva los perfiles afectados y espera la confirmación de la celda. Si el servidor ya no existe, **Revocar en el nodo principal** corta el acceso sin esperar su respuesta. Esta acción no borra el contenedor remoto ni sus perfiles locales. Para volver a conectarse se necesita otra invitación.
 
 ## Opciones de instalación y conflictos
 

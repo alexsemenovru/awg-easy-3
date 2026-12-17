@@ -1,7 +1,7 @@
 'use strict';
 
 // Local visual QA only. No VPN commands, real state, credentials or exports.
-// node src/test/helpers/preview-panel.js [normal|residual|unavailable|login|families|fluent] [port]
+// node src/test/helpers/preview-panel.js [normal|residual|unavailable|login|families|fluent|release] [port]
 const { HttpServer } = require('../../lib/HttpServer');
 const { ApiError, publicClient } = require('../../lib/ApiService');
 const { changeClientTraffic, assertCurrentPanelPathRemains } = require('../../lib/ClientTraffic');
@@ -12,9 +12,10 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const mode = process.argv[2] || 'normal';
 const port = Number(process.argv[3] || 0);
-if (!['normal', 'residual', 'unavailable', 'login', 'families', 'fluent'].includes(mode)) throw new Error('Unknown preview mode');
+if (!['normal', 'residual', 'unavailable', 'login', 'families', 'fluent', 'release'].includes(mode)) throw new Error('Unknown preview mode');
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid preview port');
-const fluent = mode === 'fluent';
+const release = mode === 'release';
+const fluent = mode === 'fluent' || release;
 
 let authenticated = mode !== 'login';
 let authMode = 'password';
@@ -23,7 +24,7 @@ let cells = ['a3f95d20', 'c2df4a07'].map(id => ({
   id: id.padEnd(32, '0'), status: 'consumed', phase: 'closed', entryReady: true,
   settings: { desiredRevision: 3, confirmedRevision: 3 },
 }));
-let samples = 0;
+let samples = release ? 1 : 0;
 let clients = [
   { id: 'demo-1', name: 'Home admin · DEMO', enabled: true, networkGroup: 'home', address4: '10.8.0.2', address6: 'fd00:1234::2' },
   { id: 'demo-2', name: 'Phone · DEMO', enabled: true, networkGroup: 'home', address4: '10.8.0.3', address6: 'fd00:1234::3' },
@@ -43,6 +44,12 @@ if (fluent) clients = [
     entryCellId: cells[0].id },
   { id: 'demo-4', name: 'Гостевой профиль', networkGroup: 'guest', address4: '10.8.0.5' },
 ];
+if (release) {
+  clients[1].name = 'Phone';
+  clients[1].exitNodeId = cells[0].id;
+  clients[2].name = 'Laptop';
+  clients.pop();
+}
 clients = clients.map((client) => changeClientTraffic(client, {}));
 const usesCell = (client, id) =>
   client.entryCellId === id || client.exitNodeId === id || client.geoRoute?.exitNodeId === id;
@@ -87,7 +94,7 @@ const previewPage = async ({ original = false, embedded = false } = {}) => {
 const server = new HttpServer({
   publicDirectory,
   fileSystem: { async readFile(file) {
-    if (fluent) {
+    if (fluent && !release) {
       const relative = path.relative(publicDirectory, file);
       if (relative === 'preview-controls.css') return fs.readFile(path.join(__dirname, 'fluent-preview-controls.css'));
       if (relative === 'index.html') return Buffer.from(await previewPage());
@@ -96,7 +103,7 @@ const server = new HttpServer({
     return fs.readFile(file);
   } },
   api: {
-    session: async () => ({ authenticated, language: 'ru', authMode }),
+    session: async () => ({ authenticated, language: release ? 'en' : 'ru', authMode }),
     logout: () => previewCookie(false),
     login: async () => previewCookie(true),
     listClients: async () => clients.map(previewClient),
@@ -172,7 +179,19 @@ const server = new HttpServer({
       cells.push({ id: randomUUID().replaceAll('-', ''), status: 'pending', phase: 'ready', entryReady: false });
       return { code: 'DEMO-INVITATION-NOT-VALID' };
     },
-    removeCell: async (_token, id) => {
+    cancelCellInvitation: async (_token, id) => {
+      const cell = cells.find(value => value.id === id && value.status === 'pending');
+      if (!cell) throw new ApiError(409, 'Unknown demo invitation');
+      Object.assign(cell, { status: 'revoked', phase: 'closed' });
+      return { cancelled: true };
+    },
+    removeCell: async (_token, id, context, { localOnly = false } = {}) => {
+      const cell = cells.find(value => value.id === id);
+      if (localOnly) {
+        if (cell?.maintenance?.action !== 'remove') throw new ApiError(409, 'No pending removal');
+        cells = cells.filter(value => value.id !== id);
+        return { revoked: true };
+      }
       if (!joinedCell(id)) throw new ApiError(409, 'Unknown demo Cell');
       clients = clients.map(client => {
         if (!usesCell(client, id)) return client;
@@ -180,6 +199,10 @@ const server = new HttpServer({
         assertCurrentPanelPathRemains(client, disabled, '10.8.0.2');
         return disabled;
       });
+      if (release) {
+        cell.maintenance = { action: 'remove', completed: false };
+        return { queued: true };
+      }
       cells = cells.filter(cell => cell.id !== id);
       return { completed: true };
     },

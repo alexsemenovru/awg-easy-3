@@ -15,6 +15,8 @@ An intentionally small Docker web panel for **AmneziaWG 3.x**. This is an indepe
 - Control IPv4/IPv6 per client, inspect live diagnostics, and install or update with a command.
 - Use [Cells](#nodes-and-cells) as extra VPN entry points or Internet exits and manage profiles and routes from one Main Node.
 
+[Desktop](assets/screenshot.png) · [Mobile](assets/screenshot-mobile.png) · [Cell removal](assets/screenshot-cells.png)
+
 ## Installation and first login
 
 The server needs native Linux on an `amd64` VPS, `/dev/net/tun`, root access, a supported package manager and an available inbound UDP port. The installer uses Linux TUN, forwarding and nftables. FreeBSD, OpenBSD, NetBSD, macOS and WSL are unsupported. When needed, the installer provisions Docker Engine, Docker Compose v2, iproute2 and nftables from the distribution repositories. A separate rootless Podman installation option is planned for the next release.
@@ -126,6 +128,12 @@ In AWG‑Easy 3, a Cell can accept VPN connections and serve as an internet exit
 You can deploy the Main Node and Cells on Linux VPSs from providers of your choice. When creating a profile, you can choose separately **which server the user connects to** and **which server their traffic exits through**. You can change the exit for an existing profile in the panel.
 
 If some traffic needs a different exit, you can add one GeoIP rule per profile. The rule can cover several countries with one selected exit. The rest of the traffic uses the profile's default exit.
+
+### Cell access and ports in v1.0.2 (preview)
+
+With no Cells or live invitations, the Main Node keeps the panel available without listening on Cell ports. Issuing an invitation starts the services. After the last invitation expires or is cancelled and all Cells have been removed, the listeners stop. Firewall permissions may remain. With Cells enabled, bootstrap, control and data use additional UDP ports. Discovery and relay use UDP and TCP. Check the actual ports selected during installation.
+
+You can cancel an unused invitation. **Remove Cell** disables affected profiles and requests confirmation from the Cell. If its server is gone, **Revoke on Main Node** ends access without waiting for a reply. This cannot erase a remote container or its local profiles. Rejoining requires a new invitation.
 
 ## Installation options and conflicts
 
