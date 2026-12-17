@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.2
+
+- Start Cell networking on demand. A Main Node with no Cells or active invitations keeps the panel running without listening on Cell service ports. Existing firewall rules may remain.
+- Separate invitation cancellation, signed removal and local revocation. An administrator can revoke access on the Main Node if a Cell cannot acknowledge removal. Keep affected profiles disabled during synchronization and after restarts.
+- Allow standalone Main Node backups before first enrollment and after the last revocation.
+- Apply login throttling per source and deny browser access to the camera, microphone and geolocation. Reject missing, malformed or all-zero AWG preshared keys.
+- Pass the selected installer language to Cell setup in all five languages, with or without an invitation argument.
+- Report startup and synchronization failures by phase, distinguish recovery from failure and flush pending diagnostics on shutdown.
+- Update installation instructions and screenshots in all five READMEs.
+
 ## v1.0.1
 
 - Refresh an enabled legacy systemd update timer while the updater is running. Daily checks start even if the Main Node needs another attempt to start.

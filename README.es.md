@@ -6,7 +6,7 @@
 
 Un panel Docker sencillo para **AmneziaWG 3.x**. Es un fork independiente y no comercial de [JohnnyVBut/awg-easy](https://github.com/JohnnyVBut/awg-easy), reconstruido para instalaciones limpias de AWG 3.x.
 
-> Versión actual: **1.0.1**, con el motor AWG **v3.1.20261116**. Los perfiles existentes siguen siendo válidos. Consulte las [notas de la versión](docs/releases/v1.0.1.md).
+> Versión actual: **1.0.2**, con el motor AWG **v3.1.20261116**. Los perfiles existentes siguen siendo válidos. Consulte las [notas de la versión](docs/releases/v1.0.2.md).
 
 ## Funciones principales
 
@@ -133,7 +133,7 @@ Puedes desplegar el Nodo principal y las Celdas en VPS con Linux de los proveedo
 
 Si una parte del tráfico necesita otra salida, se puede crear una regla GeoIP por perfil. La regla puede abarcar varios países con una misma salida. El resto del tráfico usa la salida predeterminada del perfil.
 
-### Acceso de las celdas y puertos en v1.0.2 (vista previa)
+### Acceso de las celdas y puertos en v1.0.2
 
 Sin celdas ni invitaciones vigentes, el panel sigue disponible y los servicios de las celdas dejan de escuchar en la red. Se activan al emitir una invitación. Los permisos del cortafuegos pueden permanecer. El registro, el control y los datos necesitan puertos UDP adicionales. El descubrimiento y la retransmisión utilizan UDP y TCP. Los números dependen de la instalación.
 
