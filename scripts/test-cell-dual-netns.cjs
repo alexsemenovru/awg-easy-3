@@ -401,7 +401,7 @@ async function main() {
       assert.equal(JSON.stringify(statusSnapshot).includes('cellKey'), false);
       stage = 'cancel-unused-invitation';
       const socket = path.join(statusDir, 'control.sock');
-      const { requestInvitationCancellation } = require('../src/lib/MainCellInvitationSocket');
+      const { requestInvitationCancellation, requestCellRemoval } = require('../src/lib/MainCellInvitationSocket');
       unused = decodeAwgBootstrapInvitation(runMainCli('issue-auto')).id;
       await assert.rejects(requestInvitationCancellation(socket, invitationId), /unavailable/);
       assert.deepEqual(await requestInvitationCancellation(socket, unused), { cancelled: true });
@@ -445,6 +445,14 @@ async function main() {
         assert.throws(() => ip(['netns', 'exec', 'awgdevice', 'ping', '-c', '1', '-W', '2', endpoint]));
       } finally { cellService.kill('SIGTERM'); }
       await stopped(cellService);
+      stage = 'queued-removal-through-live-control';
+      assert.equal((await requestCellRemoval(socket, invitationId)).queued, true);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        assert.deepEqual(runCellCli('sync'), { status: 'removing' });
+        ip(['netns', 'exec', 'awgcell', 'nft', 'list', 'table', 'inet', 'awg_easy_3_cell_guard']);
+        assert.throws(() => ip(['netns', 'exec', 'awgdevice', 'ping', '-c', '1', '-W', '2', endpoint]));
+      }
+      console.log('PASS signed removal keeps user traffic guarded across repeated sync');
     } finally { service.child.kill('SIGTERM'); }
     await stopped(service.child);
     stage = 'terminal-cell-owned-cleanup';

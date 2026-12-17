@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval } = require('../lib/MainCellInvitationSocket');
+const { listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation } = require('../lib/MainCellInvitationSocket');
 
 test('private control socket issues one bounded invitation and closes cleanly', { skip: process.platform === 'win32' }, async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'awg-cell-socket-'));
@@ -26,11 +26,16 @@ test('private socket queues only a validated Cell identifier, without an arbitra
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const socketPath = path.join(directory, 'control.sock'); let received;
   const listener = await listenInvitationSocket(socketPath, async () => 'unused', {
-    removeCell: async id => { received = id; return { queued: true, affectedClients: 2 }; } });
+    removeCell: async id => { received = id; return { queued: true, affectedClients: 2 }; },
+    cancelInvitation: async id => id === 'b'.repeat(32) ? { cancelled: true } : { cancelled: true, extra: true } });
   t.after(() => listener.close());
   assert.deepEqual(await requestCellRemoval(socketPath, 'a'.repeat(32)), { queued: true, affectedClients: 2 });
   assert.equal(received, 'a'.repeat(32));
   await assert.rejects(requestCellRemoval(socketPath, '../other'), /identifier/);
+  await assert.rejects(requestInvitationCancellation(socketPath, '../other'), /identifier/);
+  await assert.rejects(requestInvitationCancellation(socketPath, 'c'.repeat(32)), /Invalid cancellation response/);
+  assert.deepEqual(await requestInvitationCancellation(socketPath, 'b'.repeat(32)), { cancelled: true });
+  assert.equal(received, 'a'.repeat(32));
 });
 
 test('private socket carries a bounded encrypted backup separately from invitations', { skip: process.platform === 'win32' }, async t => {

@@ -111,6 +111,9 @@ async function openCellServiceHost({ config, bootstrapHost, controlPath,
   };
   let host;
   let routingActivated = false;
+  const maintenance = new BackupJournal(path.join(stateDirectory, 'maintenance', 'request.json'),
+    value => verifyHostRequest(value, { controllerKey: connection.controllerKey, cellKey: connection.cellKey }), 8192);
+  const removalPending = async () => (await maintenance.read())?.command.action === 'remove';
   let geoCandidate = null;
   const routingInbox = new CellRoutingInbox(path.join(stateDirectory, 'routing-inbox.json'), {
     authority: () => epochFor(bootstrapHost.connectionStore, connection),
@@ -118,6 +121,9 @@ async function openCellServiceHost({ config, bootstrapHost, controlPath,
     nodeId: connection.invitationId,
     assignments: () => host.appliedAssignments(),
     apply: async (view, _revision, geoDatabase, { replayApplied = false } = {}) => {
+      // Recheck under the installation lock, including GeoIP refresh and
+      // cached route replay after a restart or a separate one-shot sync.
+      if (await removalPending()) throw new Error('Cell removal pending');
       if (!view.panel || !addressInSubnet(view.panel.address4,
         activeOffer.descriptor.controllerClientSubnet4)
         || view.panel.address6 && (!activeOffer.descriptor.controllerClientSubnet6
@@ -208,11 +214,20 @@ async function openCellServiceHost({ config, bootstrapHost, controlPath,
       const identity = await bootstrapHost.identityStore.load('cell');
       const trust = { controllerKey: connection.controllerKey, cellKey: identity.publicKey, authorityKey: epoch.key };
       verifyCommand(command, trust);
-      const journal = new BackupJournal(path.join(stateDirectory, 'maintenance', 'request.json'), value => verifyHostRequest(value,
-        { controllerKey: trust.controllerKey, cellKey: trust.cellKey }), 8192);
-      const previous = await journal.read();
-      if (previous?.command.id !== command.id) await journal.write(sign({ version: 1, command }, identity.privateKey, 'network-maintenance-host/v1'));
-      if (command.action === 'remove') await host.protectUserTrafficLocked();
+      const previous = await maintenance.read();
+      if (previous?.command.action === 'remove' && command.action !== 'remove') {
+        throw new Error('Cell removal pending');
+      }
+      try {
+        if (previous?.command.id !== command.id) {
+          await maintenance.write(sign({ version: 1, command }, identity.privateKey, 'network-maintenance-host/v1'));
+        }
+      } finally {
+        if (command.action === 'remove') {
+          routingActivated = false;
+          await host.protectUserTrafficLocked();
+        }
+      }
     },
     dataPublicKey: dataIdentity.publicKey,
     recoverEndpoint: options => restoredEndpoint.ensure(options),
@@ -251,6 +266,7 @@ async function openCellServiceHost({ config, bootstrapHost, controlPath,
   if (!geo.current && await host.requiresGeoDatabase()) await geo.refresh();
   const boot = await host.recoverBoot();
   if (boot.configured !== true) throw new Error('Permanent Cell path not configured');
+  if (await removalPending()) return { host, geo };
   if (cachedOffer && typeof host.stageDataLink === 'function') await host.stageDataLink();
   if (typeof host.restoreEndpoint === 'function') await host.restoreEndpoint();
   if (cachedOffer && typeof host.restoreUserRouting === 'function') {

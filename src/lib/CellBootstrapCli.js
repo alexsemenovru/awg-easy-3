@@ -182,7 +182,7 @@ async function runCellBootstrapCli({ args, env, input, output,
   }
   if (args[0] === 'sync') {
     const result = await syncOnce({ config, bootstrapHost: host });
-    if (!result || !['applied', 'no-settings'].includes(result.status)) {
+    if (!result || !['applied', 'no-settings', 'removing'].includes(result.status)) {
       throw new Error('Cell settings sync did not reach a known state');
     }
     output.write(`${JSON.stringify({ status: result.status,

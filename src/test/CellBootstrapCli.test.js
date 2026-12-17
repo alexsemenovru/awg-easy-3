@@ -232,6 +232,12 @@ test('Cell CLI one-shot sync reports only status and revision', async () => {
     syncOnce: async () => ({ status: 'applied', revision: 7,
       privateKey: 'must-not-be-printed' }) });
   assert.equal(printed, '{"status":"applied","revision":7}\n');
+  printed = '';
+  await runCellBootstrapCli({ args: ['sync'], env: environment(),
+    output: { write: value => { printed += value; } },
+    openHost: async () => ({}),
+    syncOnce: async () => ({ status: 'removing', revision: 7 }) });
+  assert.equal(printed, '{"status":"removing"}\n');
 });
 
 test('Cell status is read-only, reports absence and never opens installation host', async () => {

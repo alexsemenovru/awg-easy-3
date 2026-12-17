@@ -272,7 +272,8 @@ test('Cell applies a received signed route only after data offer and assignments
   assert.equal(JSON.parse(await fs.readFile(path.join(root, 'routing-inbox.json'), 'utf8'))
     .applied.revision, 1);
   const boot = [];
-  await openCellServiceHost({ ...common,
+  const recovery = { ...common,
+    bootstrapHost: { ...common.bootstrapHost, identityStore: { load: async () => cell } },
     probeData: async () => false,
     newDataActivation: () => ({ activate: async (_spec, flags) => {
       assert.equal(flags.replayApplied, true); boot.push('replay-applied');
@@ -280,11 +281,28 @@ test('Cell applies a received signed route only after data offer and assignments
     openRegistered: async supplied => ({
       appliedAssignments: async () => ({ schema: 1, clients: [assignment] }),
       verifyUserRuntime: async () => true,
+      protectUserTrafficLocked: async () => { boot.push('guard-removal'); },
+      installGeoSnapshot: async (_snapshot, commit) => commit(),
+      remove: command => supplied.receiveMaintenance(command),
       protectUserTraffic: async () => { boot.push('guard'); },
       recoverBoot: async () => { boot.push('user-restore'); return { configured: true }; },
       stageDataLink: async () => { boot.push('data-stage'); await supplied.stageDataLink(); },
       restoreUserRouting: async () => { boot.push('routing-restore'); await supplied.restoreUserRouting(); },
       releaseUserGuard: async verify => { assert.equal(await verify(), true); boot.push('release'); },
-    }) });
+    }) };
+  const { host: restored } = await openCellServiceHost(recovery);
   assert.deepEqual(boot, ['guard', 'user-restore', 'data-stage', 'routing-restore', 'replay-applied', 'release']);
+  boot.length = 0;
+  const { MainCellMaintenance } = require('../lib/CellMaintenance');
+  const main = new MainCellMaintenance(path.join(root, 'controller.json'),
+    { controller, cellKey: cell.publicKey, endpointHost: 'main.example.org' });
+  const removal = await main.remove();
+  await assert.rejects(restored.remove({ ...removal, signature: 'invalid' }), /maintenance/);
+  assert.deepEqual(boot, []);
+  await restored.remove(removal);
+  await installGeo({ database: {} }, async () => {});
+  assert.deepEqual(boot, ['guard-removal']);
+  await assert.rejects(restored.restoreUserRouting(), /removal pending/);
+  await openCellServiceHost(recovery);
+  assert.deepEqual(boot, ['guard-removal', 'routing-restore', 'guard', 'user-restore']);
 });

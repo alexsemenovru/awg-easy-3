@@ -39,6 +39,36 @@ test('Main assembly opens one private state root without host mutations', async 
   }
 });
 
+test('Main rechecks cancellations inside its lock and retries only expired or interrupted invitations', async () => {
+  let locked = false;
+  const host = await openMainBootstrapInstallationHost({ ...options(),
+    prepareStateDirectory: async () => {},
+    withLock: async ({ work }) => {
+      locked = true;
+      try { return await work(); } finally { locked = false; }
+    } });
+  const id = 'a'.repeat(32);
+  const record = { id, status: 'consumed', phase: 'ready', expiresAt: 1 };
+  host.bootstrapStore.read = async () => {
+    assert.equal(locked, true);
+    return { invitations: [record] };
+  };
+  host.configStore.read = async () => { throw new Error('cleanup requested'); };
+  await assert.rejects(host.cancelInvitation(id), /no longer pending/);
+  await host.resumeMaintenance();
+  record.status = 'pending';
+  record.expiresAt = Date.now() + 60000;
+  await host.resumeMaintenance();
+  await assert.rejects(host.cancelInvitation('b'.repeat(32)), /no longer pending/);
+  record.expiresAt = 1;
+  await assert.rejects(host.resumeMaintenance(), /cleanup requested/);
+  record.status = 'revoked';
+  record.phase = 'closing';
+  await assert.rejects(host.resumeMaintenance(), /cleanup requested/);
+  record.phase = 'closed';
+  await host.resumeMaintenance();
+});
+
 test('Main auto-start treats any partial bootstrap or guard as recovery state', async () => {
   const host = await openMainBootstrapInstallationHost({ ...options(),
     prepareStateDirectory: async () => {} });
