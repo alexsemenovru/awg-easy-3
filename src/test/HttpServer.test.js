@@ -50,6 +50,11 @@ const fixture = async (t) => {
         { statusCode: 401 });
       return { state: 'unavailable', updatedAt: null, cells: [] };
     },
+    removeCell: async (token, id, context, options) => {
+      if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
+      calls.push(['remove', id, Boolean(options?.localOnly), context.remoteAddress]);
+      return options?.localOnly ? { revoked: true } : { queued: true };
+    },
     cancelCellInvitation: async (token, id) => {
       if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
       calls.push(['cancel', id]);
@@ -263,4 +268,20 @@ test('cancelling an invitation requires a session and same origin', async t => {
   assert.equal(reply.headers['cache-control'], 'no-store');
   assert.deepEqual(JSON.parse(reply.body), { cancelled: true });
   assert.deepEqual(calls, [['cancel', id]]);
+});
+
+test('revoking local access is a distinct authenticated same-origin operation', async t => {
+  const { calls, port } = await fixture(t);
+  const id = 'a'.repeat(32), path = '/api/v1/cells/' + id;
+  const cookie = 'awg_easy_3_session=valid';
+  assert.equal((await request(port, 'DELETE', path + '/access')).status, 401);
+  assert.equal((await request(port, 'DELETE', path + '/access', { cookie,
+    headers: { Origin: 'http://attacker.example' } })).status, 403);
+  assert.equal((await request(port, 'DELETE', path, { cookie })).status, 202);
+  const reply = await request(port, 'DELETE', path + '/access', { cookie });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.headers['cache-control'], 'no-store');
+  assert.deepEqual(JSON.parse(reply.body), { revoked: true });
+  assert.deepEqual(calls.map(row => row.slice(0, 3)), [['remove', id, false], ['remove', id, true]]);
+  assert.ok(calls.every(row => row[3]));
 });

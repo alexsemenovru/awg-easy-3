@@ -71,3 +71,20 @@ test('host requests require both Main authorization and the pinned Cell signatur
   verifyReceiptAck(receiptAckFor(command, f.controller), command);
   assert.throws(() => verifyReceiptAck(receiptAckFor(command, f.cell), command), /signature/);
 });
+
+test('local revocation persists across restart without inventing a remote receipt', async t => {
+  const f = await fixture(t);
+  await assert.rejects(f.store.revokeLocally(), /Pending Cell removal/);
+  await f.store.poll('1.0.0');
+  await assert.rejects(f.store.revokeLocally(), /Pending Cell removal/);
+  const command = await f.store.remove();
+  await assert.rejects(f.store.finishRemoval(), /receipt required/);
+  await f.store.revokeLocally();
+  assert.equal((await f.reopen().read()).localRevocation, true);
+  assert.equal(await f.reopen().poll('1.0.0'), null);
+  await f.reopen().finishRemoval();
+  const result = await f.store.read();
+  assert.equal(result.receipt, null);
+  assert.equal(result.finalized, true);
+  await assert.rejects(f.store.accept(receiptFor(command, identity())), /signature/);
+});

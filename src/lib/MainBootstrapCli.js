@@ -162,16 +162,11 @@ async function runMainBootstrapCli({ args, env, input, output,
     // The long-lived service must own the userspace AWG process on first boot.
     // A short-lived compose run --rm init would destroy that process. Never
     // interpret a failed recovery as permission to create a new identity.
-    if (await host.isPristine()) await host.initialize();
-    else await host.resume();
-    let boot;
-    try { boot = await host.recoverPermanentBoot(); }
-    catch (error) {
-      if (!transientPath(error)) throw error;
-      // A disconnected Cell cannot suppress the Main registration listener.
-      // The permanent control listener remains closed until verified recovery.
-      boot = { configured: true };
-    }
+    const onDemand = Boolean(config.invitationSocket && host.parkIfIdle);
+    const fresh = await host.isPristine();
+    if (fresh) await host.initialize({ deferNetwork: onDemand });
+    let dormant = onDemand && (fresh || await host.parkIfIdle());
+    let boot = { configured: false };
     let registration;
     let control;
     let statusTimer;
@@ -184,18 +179,62 @@ async function runMainBootstrapCli({ args, env, input, output,
     let closing = false;
     const monitor = reconciliationMonitor(reportError, now);
     let discovery;
-    try {
+    // Serialize the last idle check with issuing the next invitation. Never
+    // hold the cross-process installation lock while draining TCP listeners.
+    let transitions = Promise.resolve();
+    const transition = work => {
+      const next = transitions.then(work);
+      transitions = next.catch(() => {});
+      return next;
+    };
+    const closeNetwork = async () => {
+      if (discovery) { await discovery.close().catch(() => {}); discovery = null; }
+      if (control) { await control.close(); control = null; }
+      if (registration) { await registration.close(); registration = null; }
+      stagedData.clear();
+    };
+    const openNetwork = async resume => {
+      if (resume) await host.resume();
+      try { boot = await host.recoverPermanentBoot(); }
+      catch (error) {
+        if (!transientPath(error)) throw error;
+        boot = { configured: true };
+      }
       registration = await host.listen();
       if (boot.configured) {
         try { control = await host.listenControl(); }
         catch (error) { if (!transientPath(error)) throw error; }
       }
+      discovery = await startDiscovery({ role: 'main', config, host });
+    };
+    const issue = () => transition(async () => {
+      if (closing) throw new Error('Main stopping');
+      if (!dormant) return host.issueAuto();
+      dormant = false;
+      try {
+        await openNetwork(true);
+        return await host.issueAuto();
+      } catch (error) {
+        await closeNetwork();
+        dormant = await host.parkIfIdle();
+        throw error;
+      }
+    });
+    try {
+      if (!dormant) await openNetwork(!fresh);
       let failureCode;
       const runCycle = async () => {
+        if (dormant) return;
         failureCode = 'MAIN_MAINTENANCE_FAILED';
         if (host.resumeMaintenance) await host.resumeMaintenance();
         failureCode = 'MAIN_INVENTORY_FAILED';
         const cells = await host.cells();
+        if (onDemand && cells.every(cell => cell.status === 'revoked' && cell.phase === 'closed')
+          && await host.parkIfIdle()) {
+          await closeNetwork();
+          dormant = true;
+          return;
+        }
         for (const cell of cells) {
           if (cell.status === 'consumed' && cell.phase !== 'closed') {
             failureCode = 'MAIN_JOIN_FAILED';
@@ -240,7 +279,7 @@ async function runMainBootstrapCli({ args, env, input, output,
       // Slow cycles share one in-flight operation. Never queue a backlog at shutdown.
       const reconcile = () => {
         if (closing) return Promise.resolve();
-        reconciliation ??= runCycle().then(() => {
+        reconciliation ??= transition(runCycle).then(() => {
           if (!closing) monitor.succeeded();
         }, error => {
           if (!closing) monitor.failed(error?.code === 'CELL_INSTALLATION_BUSY' ? 'MAIN_LOCK_BUSY' : failureCode);
@@ -269,11 +308,10 @@ async function runMainBootstrapCli({ args, env, input, output,
         statusTimer.unref();
       }
       if (config.invitationSocket) {
-        invitationListener = await listenInvitationSocket(config.invitationSocket, () => host.issueAuto(),
+        invitationListener = await listenInvitationSocket(config.invitationSocket, issue,
           { createBackup: () => host.createBackup(), removeCell: id => host.removeCell(id),
-            cancelInvitation: id => host.cancelInvitation(id) });
+            cancelInvitation: id => host.cancelInvitation(id), revokeCell: id => host.revokeCell(id) });
       }
-      discovery = await startDiscovery({ role: 'main', config, host });
       await readySnapshot?.writeReady?.();
       output.write(`${JSON.stringify({ status: 'serving',
         permanentConfigured: boot.configured === true })}\n`);
@@ -282,23 +320,19 @@ async function runMainBootstrapCli({ args, env, input, output,
         monitor.close();
         if (statusTimer) clearInterval(statusTimer);
         if (reconcileTimer) clearInterval(reconcileTimer);
-        if (discovery) await discovery.close().catch(() => {});
-        await statusRefresh.catch(() => {});
-        await reconciliation?.catch(() => {});
         if (invitationListener) await invitationListener.close();
-        try { if (control) await control.close(); }
-        finally { await registration.close(); }
-      }, reconcile, discoveryStatus: () => discovery.status() };
+        await transitions;
+        await statusRefresh.catch(() => {});
+        await closeNetwork();
+      }, reconcile, discoveryStatus: () => discovery?.status() ?? { state: 'idle' } };
     } catch (error) {
       closing = true;
       monitor.close();
       if (statusTimer) clearInterval(statusTimer);
       if (reconcileTimer) clearInterval(reconcileTimer);
-      if (discovery) await discovery.close().catch(() => {});
-      await reconciliation?.catch(() => {});
       if (invitationListener) await invitationListener.close();
-      try { if (control) await control.close(); }
-      finally { if (registration) await registration.close(); }
+      await transitions;
+      await closeNetwork();
       throw error;
     }
   } else if (args[0] === 'control-listen') {

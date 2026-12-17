@@ -19,7 +19,7 @@ const { SessionManager } = require('./SessionManager');
 const { StateStore } = require('./StateStore');
 const { MainCellStatusSnapshot } = require('./MainCellStatusSnapshot');
 const { MainCellEntrySnapshot } = require('./MainCellEntrySnapshot');
-const { requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation } = require('./MainCellInvitationSocket');
+const { requestInvitation, requestBackup, requestCellRemoval, requestCellRevocation, requestInvitationCancellation } = require('./MainCellInvitationSocket');
 const { createConfigurationBackup } = require('./ConfigurationBackup');
 const { assignmentFromClient, assignmentFingerprint } = require('./CellAssignedSettings');
 
@@ -179,6 +179,8 @@ class Application {
           ? () => requestInvitation(this.mainCellInvitationSocket) : null,
         cellInvitationCanceller: this.mainCellInvitationSocket
           ? id => requestInvitationCancellation(this.mainCellInvitationSocket, id) : null,
+        cellRevoker: this.mainCellInvitationSocket
+          ? id => requestCellRevocation(this.mainCellInvitationSocket, id) : null,
         cellRemover: this.mainCellInvitationSocket
           ? id => requestCellRemoval(this.mainCellInvitationSocket, id) : null,
         backupCreator: () => serializeOperation(() => this.mainCellInvitationSocket

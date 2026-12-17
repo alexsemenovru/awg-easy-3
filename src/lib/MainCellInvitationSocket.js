@@ -7,7 +7,7 @@ const path = require('node:path');
 const MAX_REPLY = 9000;
 const MAX_BACKUP_REPLY = 17 * 1024 * 1024;
 
-async function listenInvitationSocket(socketPath, issue, { createBackup = null, removeCell = null, cancelInvitation = null } = {}) {
+async function listenInvitationSocket(socketPath, issue, { createBackup = null, removeCell = null, cancelInvitation = null, revokeCell = null } = {}) {
   if (typeof issue !== 'function') throw new TypeError('Invitation issuer required');
   if (typeof socketPath !== 'string' || !path.isAbsolute(socketPath)) {
     throw new TypeError('Absolute control socket required');
@@ -39,12 +39,14 @@ async function listenInvitationSocket(socketPath, issue, { createBackup = null, 
     response.setHeader('Cache-Control', 'no-store');
     const backup = request.url === '/backup' && typeof createBackup === 'function';
     const removal = typeof removeCell === 'function' && request.url?.match(/^\/remove\/([a-f0-9]{32})$/);
+    const revoke = typeof revokeCell === 'function' && request.url?.match(/^\/revoke\/([a-f0-9]{32})$/);
     const cancel = typeof cancelInvitation === 'function' && request.url?.match(/^\/cancel\/([a-f0-9]{32})$/);
-    if (request.method !== 'POST' || request.url !== '/issue' && !backup && !removal && !cancel) {
+    if (request.method !== 'POST' || request.url !== '/issue' && !backup && !removal && !cancel && !revoke) {
       response.writeHead(404).end(); return;
     }
     try {
       const result = backup ? await createBackup() : removal ? await removeCell(removal[1])
+        : revoke ? await revokeCell(revoke[1])
         : cancel ? await cancelInvitation(cancel[1]) : { code: await issue() };
       response.setHeader('Content-Type', 'application/json');
       const bytes = JSON.stringify(result);
@@ -96,7 +98,7 @@ async function requestControl(socketPath, route, limit, timeout) {
 }
 
 async function requestInvitation(socketPath) {
-  const { code } = await requestControl(socketPath, '/issue', MAX_REPLY, 5000);
+  const { code } = await requestControl(socketPath, '/issue', MAX_REPLY, 60000);
   if (typeof code !== 'string' || code.length < 32 || code.length > 8192) throw new Error('Invalid Cell invitation response');
   return code;
 }
@@ -125,4 +127,10 @@ async function requestInvitationCancellation(socketPath, id) {
   }
   return value;
 }
-module.exports = { listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation };
+async function requestCellRevocation(socketPath, id) {
+  if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw new TypeError('Invalid Cell identifier');
+  const reply = await requestControl(socketPath, `/revoke/${id}`, MAX_REPLY, 60000);
+  if (!reply || Object.keys(reply).join(',') !== 'revoked' || reply.revoked !== true) throw new Error('Invalid revocation response');
+  return reply;
+}
+module.exports = { requestCellRevocation, listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation };

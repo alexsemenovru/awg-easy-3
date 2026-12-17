@@ -5,7 +5,7 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
   let historyOpen = false;
   // The Main publishes a snapshot every 15 seconds. Do not re-enable a
   // completed action when the next poll still contains the previous state.
-  const cancelled = new Set(), queued = new Set();
+  const cancelled = new Set(), queued = new Set(), revoked = new Set();
   const issueButton = node.querySelector?.('#issue-cell');
   const actionStatus = node.querySelector?.('#cells-action-status');
   const invitationDialog = document.querySelector?.('#cell-invitation-dialog');
@@ -43,7 +43,7 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
     }
     const archived = cell => cell.status === 'revoked' && cell.phase === 'closed'
       || cancelled.has(cell.id) && cell.status === 'pending';
-    const current = snapshot.cells.filter(cell => !archived(cell));
+    const current = snapshot.cells.filter(cell => !archived(cell) && !revoked.has(cell.id));
     const history = snapshot.cells.filter(archived);
     summary.textContent = translate('cellsCount', { count: current.length });
     if (current.length === 0) {
@@ -142,6 +142,27 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
           finally { await Promise.resolve().then(onClientsChanged).catch(() => {}); }
         });
         row.append(button);
+        if (cell.maintenance?.action === 'remove' && !cell.maintenance.completed) {
+          const revoke = document.createElement('button');
+          revoke.type = 'button'; revoke.className = 'danger';
+          revoke.textContent = translate('cellsRevoke');
+          revoke.addEventListener('click', async () => {
+            if (!window.confirm(translate('cellsRevokeConfirm', { id: cell.id.slice(0, 8) }))) return;
+            revoke.disabled = true;
+            try {
+              await api.revokeCell(cell.id);
+              revoked.add(cell.id);
+              actionStatus.textContent = translate('cellsRevokedHere');
+              render();
+            } catch {
+              actionStatus.textContent = translate('cellsRevokeError');
+              revoke.disabled = false;
+            }
+            await Promise.resolve().then(onClientsChanged).catch(() => {});
+            await poller.start();
+          });
+          row.append(revoke);
+        }
       }
       list.append(row);
     }
@@ -181,6 +202,6 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
       render();
     } });
   return Object.freeze({ start: () => poller.start(),
-    stop: () => { poller.stop(); snapshot = null; historyOpen = false; cancelled.clear(); queued.clear(); if (actionStatus) actionStatus.textContent = ''; if (invitationDialog?.open) invitationDialog.close(); render(); },
+    stop: () => { poller.stop(); snapshot = null; historyOpen = false; cancelled.clear(); queued.clear(); revoked.clear(); if (actionStatus) actionStatus.textContent = ''; if (invitationDialog?.open) invitationDialog.close(); render(); },
     translate: render });
 };

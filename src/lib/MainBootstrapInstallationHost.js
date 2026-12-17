@@ -294,7 +294,7 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
     }
     const cellKey = record.cellKey ?? record.retiredCellKey;
     const job = await (await maintenance(cellKey)).read();
-    if (job.command?.action !== 'remove' || !job.receipt) throw new Error('Verified Cell removal receipt required');
+    if (job.command?.action !== 'remove' || (!job.receipt && !job.localRevocation)) throw new Error('Verified Cell removal receipt required');
     const all = (await bootstrapStore.read()).invitations;
     const owned = (await Promise.all(all.filter(row => row.status === 'consumed').map(dataPathFor))).filter(Boolean);
     const target = owned.find(row => row.record.id === record.id) ?? await dataPathFor(record);
@@ -395,6 +395,14 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
       await (await maintenance(record.cellKey)).remove();
       return { queued: true, affectedClients: affected };
     }),
+    revokeCell: id => locked(async () => {
+      const record = await registeredRecord(id);
+      const store = await maintenance(record.cellKey);
+      await store.revokeLocally();
+      await finalizeCellRemoval(record);
+      await store.finishRemoval();
+      return { revoked: true };
+    }),
     acceptMaintenanceReceipt: receipt => locked(async () => {
       const record = (await bootstrapStore.read()).invitations.find(item => (item.cellKey ?? item.retiredCellKey) === receipt?.cellKey);
       if (!record) throw new Error('Unknown maintenance Cell');
@@ -411,7 +419,7 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
         const key = record.cellKey ?? record.retiredCellKey;
         if (!key) continue;
         const store = await maintenance(key), state = await store.read();
-        if (state.command?.action === 'remove' && state.receipt && !state.finalized) {
+        if (state.command?.action === 'remove' && (state.receipt || state.localRevocation) && !state.finalized) {
           await finalizeCellRemoval(record); await store.finishRemoval();
         }
       }
@@ -458,13 +466,35 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
         && records.invitations.length === 0 && permanent === null
         && guardState.interfaces.length === 0 && guardState.pending === null;
     },
-    initialize: () => locked(async () => {
+    parkIfIdle: () => locked(async () => {
+      const records = (await bootstrapStore.read()).invitations;
+      if (records.some(row => row.status !== 'revoked' || row.phase !== 'closed')) return false;
+      await identityStore.load('controller');
+      await verifiedConfig();
+      for (const row of records) {
+        if (row.retiredCellKey && !(await (await maintenance(row.retiredCellKey)).read()).finalized) return false;
+      }
+      const life = await lifecycle.load();
+      if (life.phase !== 'ready' && life.phase !== 'empty') return false;
+      const base = await deployment.store.read();
+      if (base) {
+        const revision = await new CellAwgPermanentRevisionStore(
+          file(path.join('permanent', 'revision.json')), base).read();
+        const plan = revision.committed ?? base;
+        if (revision.pending || require('./CellAwgSnapshot').normalizeAwgConfig(plan.spec.owner.config).peers.length) return false;
+        const current = deployment.buildPath({ stateDirectory: deployment.stateDirectory, plan, runner });
+        await current.lifecycle.suspendEmpty(resources.interfaceNames[1]);
+      }
+      await lifecycle.suspendEmpty(interfaceName);
+      return true;
+    }),
+    initialize: ({ deferNetwork = false } = {}) => locked(async () => {
       if ((await lifecycle.load()).phase !== 'empty' || await configStore.read()
         || (await bootstrapStore.read()).invitations.length
         || await deployment.store.read()) {
         throw new Error('Existing Main bootstrap state requires resume');
       }
-      await preflight({ ...resources, tcpPorts: [registrationPort, permanentControlPort] });
+      if (!deferNetwork) await preflight({ ...resources, tcpPorts: [registrationPort, permanentControlPort] });
       let identity;
       try { identity = await identityStore.load('controller'); }
       catch (error) {
@@ -474,6 +504,7 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
       const keys = await keyManager.generateKeyPair();
       const profile = generateOfficialProfile();
       const config = await configStore.create({ version: 1, ...keys, profile });
+      if (deferNetwork) return { ready: true, role: 'controller', identity: identity.publicKey };
       const spec = await prepareBootstrapDevice({ interfaceName, listenPort,
         controllerAddress, privateKey: config.privateKey, profile,
         userInterfaces: resources.userInterfaceNames,

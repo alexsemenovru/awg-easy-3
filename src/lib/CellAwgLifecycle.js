@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 const { runProcess } = require('./ProcessRunner');
 const { validateAwgOwnership, inspectAwgOwnership } = require('./CellAwgOwnership');
-const { matchesAwgConfig } = require('./CellAwgSnapshot');
+const { matchesAwgConfig, normalizeAwgConfig } = require('./CellAwgSnapshot');
 const { ipNumber } = require('./GeoIpAddress');
 const { formatIPv6 } = require('./AddressAllocator');
 const queues = new Map();
@@ -199,6 +199,22 @@ class CellAwgLifecycle {
       await this.activateGuard([spec.owner.interfaceName]);
       const saved = { version: 1, phase: 'creating', spec, blankHash: null };
       await this.save(saved); return this.finishCreation(saved);
+    });
+  }
+  // Suspend only a verified device without peers. Keep the durable ready
+  // manifest so the normal reboot recovery can recreate it on first use.
+  suspendEmpty(name) {
+    return this.exclusive(async () => {
+      const saved = await this.load();
+      if (saved.phase === 'empty') return;
+      if (saved.phase !== 'ready' || saved.spec.owner.interfaceName !== name
+        || normalizeAwgConfig(saved.spec.owner.config).peers.length) {
+        throw new Error('Cannot suspend an unverified or populated AWG device');
+      }
+      if (!await this.link(name)) return;
+      await this.verify(saved.spec);
+      await this.run('ip', ['link', 'delete', 'dev', name]);
+      if (await this.link(name)) throw new Error('Owned device suspension not confirmed');
     });
   }
   async finishRemoval(saved) {

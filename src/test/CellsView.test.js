@@ -31,7 +31,8 @@ test('Cell deletion needs one confirmation and shows queueing without pretending
   assert.equal(calls, 1); assert.equal(changed, 1);
   assert.equal(actionStatus.textContent, 'cellsRemoveQueued'); assert.equal(button.disabled, true);
   poll.onData({ state: 'ready', cells: [{ ...cell, maintenance: { action: 'remove', completed: false } }] });
-  assert.equal(list.children[0].children.at(-1).disabled, true);
+  assert.equal(list.children[0].children.at(-2).disabled, true);
+  assert.equal(list.children[0].children.at(-1).textContent, 'cellsRevoke');
 });
 
 test('Cell view hides missing data and never turns stale data into a false zero', () => {
@@ -119,8 +120,8 @@ test('current list separates history, removal receipts and unused invitations ev
   const [waiting, invitation, archive] = list.children;
   assert.equal(archive.open, false);
   assert.equal(archive.children.length, 5);
-  assert.equal(waiting.children.at(-1).disabled, true);
-  assert.equal(waiting.children.at(-2).textContent, 'cellsRemovalHint');
+  assert.equal(waiting.children.at(-2).disabled, true);
+  assert.equal(waiting.children.at(-3).textContent, 'cellsRemovalHint');
   const cancel = invitation.children.at(-1);
   assert.equal(cancel.textContent, 'cellsCancel');
   await cancel.events.click();
@@ -135,4 +136,28 @@ test('current list separates history, removal receipts and unused invitations ev
   poll.onData({ state: 'ready', cells: [{ ...pending, status: 'consumed' }] });
   assert.equal(list.children[0].children.length, 2);
   assert.equal(list.children[0].children[1].textContent, 'cellsJoining');
+});
+
+test('revocation needs a separate confirmation and does not claim remote deletion', async () => {
+  const action = element(), node = element(), list = element(), calls = [];
+  let poll, confirmed = false;
+  node.querySelector = selector => selector === '#cells-action-status' ? action : null;
+  const context = { window: { confirm: () => confirmed }, document: { createElement: element } };
+  vm.runInNewContext(script, context);
+  context.window.awgCells({ api: { revokeCell: async id => calls.push(id) },
+    node, list, summary: element(), translate: key => key,
+    createPoller: options => { poll = options; return { start() {}, stop() {} }; } });
+  const cell = { id: 'a'.repeat(32), status: 'consumed', phase: 'closed', maintenance: { action: 'remove' } };
+  const snapshot = { state: 'ready', cells: [cell] };
+  poll.onData(snapshot);
+  const button = list.children[0].children.at(-1);
+  assert.equal(button.textContent, 'cellsRevoke');
+  await button.events.click();
+  assert.deepEqual(calls, []);
+  confirmed = true;
+  await button.events.click();
+  assert.deepEqual(calls, [cell.id]);
+  assert.equal(action.textContent, 'cellsRevokedHere');
+  poll.onData(snapshot);
+  assert.equal(list.children[0].textContent, 'cellsEmpty');
 });

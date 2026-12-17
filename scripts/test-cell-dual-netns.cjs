@@ -101,7 +101,7 @@ function listen(script = mainCli, action = 'listen', expected = 'listening') {
   return { child, ready };
 }
 
-function startMainService() {
+function startMainService(permanentConfigured = true) {
   const child = track(spawn('ip', ['netns', 'exec', 'awgmain', process.execPath,
     mainCli, 'serve'], { env: env(mainDir), stdio: ['ignore', 'pipe', 'pipe'] }));
   const ready = new Promise((resolve, reject) => {
@@ -114,7 +114,7 @@ function startMainService() {
       clearTimeout(timer);
       try {
         assert.deepEqual(JSON.parse(output.trim()),
-          { status: 'serving', permanentConfigured: true });
+          { status: 'serving', permanentConfigured });
         resolve(child);
       } catch { reject(new Error('Invalid Main service status')); }
     });
@@ -193,9 +193,27 @@ async function main() {
     profile: userProfile,
   }), { flag: 'wx', mode: 0o600 });
   stage = 'controller-init';
-  assert.equal(JSON.parse(runMainCli('init')).status, 'bootstrap-ready');
-  stage = 'controller-issue';
-  const invitation = runMainCli('issue', '10.90.8.2', '10.91.8.2');
+  const requests = require('../src/lib/MainCellInvitationSocket');
+  const controlSocket = path.join(statusDir, 'control.sock');
+  const listening = () => ip(['netns', 'exec', 'awgmain', 'ss', '-H', '-lntu']);
+  const idle = async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      if (!/:(49033|5308[1-4])\s/.test(listening())) return;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    assert.fail('Unexpected Cell listener in standalone mode');
+  };
+  const clean = startMainService(false);
+  let invitation;
+  try {
+    await clean.ready;
+    await idle();
+    stage = 'controller-issue';
+    invitation = await requests.requestInvitation(controlSocket);
+    assert.match(listening(), /:53081\s/);
+    console.log('PASS standalone Main has no Cell listeners and wakes on first invitation');
+  } finally { clean.child.kill('SIGTERM'); }
+  await stopped(clean.child);
   const invitationId = decodeAwgBootstrapInvitation(invitation).id;
   fs.writeFileSync(path.join(mainDir, 'invitation'), invitation, { flag: 'wx', mode: 0o600 });
   fs.copyFileSync(path.join(mainDir, 'invitation'), path.join(cellDir, 'invitation'));
@@ -498,6 +516,22 @@ async function main() {
       }
       assert.equal(ready, true);
       checkRemaining(JSON.parse(runMainCli('cells')));
+      if (process.env.AWG_LAB_EXPORT !== '1') {
+        stage = 'local-revocation-last-cell';
+        await assert.rejects(requests.requestCellRevocation(controlSocket, secondId), /unavailable/);
+        await requests.requestCellRemoval(controlSocket, secondId);
+        assert.deepEqual(await requests.requestCellRevocation(controlSocket, secondId), { revoked: true });
+        assert.ok(JSON.parse(runMainCli('cells')).every(row => row.status === 'revoked'));
+        stage = 'standalone-after-last-cell';
+        await idle();
+        assert.match(listening(), /:51820\s/);
+        stage = 'invitation-after-last-cell';
+        const newId = decodeAwgBootstrapInvitation(await requests.requestInvitation(controlSocket)).id;
+        assert.match(listening(), /:53081\s/);
+        await requests.requestInvitationCancellation(controlSocket, newId);
+        await idle();
+        console.log('PASS offline local revocation, standalone recovery, fresh invitation and cancellation');
+      }
     } finally { afterRemoval.child.kill('SIGTERM'); }
     await stopped(afterRemoval.child);
     stage = 'foreign-resource-readback';

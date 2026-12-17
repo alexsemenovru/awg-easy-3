@@ -64,7 +64,7 @@ const exportFileName = (name) => {
 class ApiService {
   constructor({ store, passwordManager, sessionManager, clientManager, diagnostics,
     geoStatus = () => ({}), cellStatus = async () => ({ state: 'unavailable', updatedAt: null, cells: [] }),
-    cellInvitationIssuer = null, cellInvitationCanceller = null, backupCreator = null, cellRemover = null,
+    cellInvitationIssuer = null, cellInvitationCanceller = null, backupCreator = null, cellRemover = null, cellRevoker = null,
     cellEntryDetails = async () => ({}),
     qrGenerator = defaultQrGenerator, clock = () => Date.now() } = {}) {
     if (!store || typeof store.load !== 'function') throw new TypeError('store must provide load');
@@ -92,6 +92,7 @@ class ApiService {
     this.cellStatus = cellStatus;
     this.cellInvitationIssuer = cellInvitationIssuer;
     this.cellRemover = cellRemover;
+    this.cellRevoker = cellRevoker;
     this.cellInvitationCanceller = cellInvitationCanceller;
     this.cellRemovalQueue = Promise.resolve();
     this.backupCreator = backupCreator;
@@ -305,17 +306,19 @@ class ApiService {
     catch { throw new ApiError(503, 'Invitation cancellation unavailable'); }
   }
 
-  async removeCell(token, id, context) {
+  async removeCell(token, id, context, { localOnly = false } = {}) {
     await this.authorize(token);
     if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw new ApiError(400, 'Invalid Cell identifier');
-    if (!this.cellRemover) throw new ApiError(503, 'Main Node is not enabled');
+    const operation = localOnly ? this.cellRevoker : this.cellRemover;
+    if (!operation) throw new ApiError(503, 'Main Node is not enabled');
     const remove = async () => {
       const inventory = await this.cellsInfo(token);
-      if (inventory.state !== 'ready' || !inventory.cells.some(cell => cell.id === id && cell.status === 'consumed' && cell.phase === 'closed')) {
+      if (inventory.state !== 'ready' || !inventory.cells.some(cell => cell.id === id && cell.status === 'consumed'
+        && cell.phase === 'closed' && (!localOnly || cell.maintenance?.action === 'remove'))) {
         throw new ApiError(409, 'Cell registry unavailable');
       }
       await this.clientManager.disableCellClients(id, context);
-      return this.cellRemover(id);
+      return operation(id);
     };
     const result = this.cellRemovalQueue.then(remove, remove);
     this.cellRemovalQueue = result.catch(() => {});

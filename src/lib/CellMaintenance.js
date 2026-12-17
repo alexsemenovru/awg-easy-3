@@ -64,10 +64,13 @@ class MainCellMaintenance {
   constructor(file, { controller, cellKey, authority = async () => null, endpointHost, port = 49033, version = currentVersion }) {
     Object.assign(this, { controller, cellKey, authority, endpointHost, port, version });
     this.journal = new BackupJournal(file, state => {
-      if (!exact(state, ['version', 'command', 'receipt', 'softwareVersion', ...(Object.hasOwn(state, 'finalized') ? ['finalized'] : [])]) || state.version !== 1
+      if (!exact(state, ['version', 'command', 'receipt', 'softwareVersion', ...(Object.hasOwn(state, 'finalized') ? ['finalized'] : []),
+        ...(Object.hasOwn(state, 'localRevocation') ? ['localRevocation'] : [])]) || state.version !== 1
         || state.softwareVersion !== null && !stable(state.softwareVersion)) throw new Error('Invalid maintenance journal');
+      if (Object.hasOwn(state, 'localRevocation') && (state.localRevocation !== true
+        || state.command?.action !== 'remove')) throw new Error('Invalid local revocation');
       if (state.finalized !== undefined && typeof state.finalized !== 'boolean'
-        || state.finalized && (!state.receipt || state.command?.action !== 'remove')) throw new Error('Invalid final maintenance state');
+        || state.finalized && ((!state.receipt && !state.localRevocation) || state.command?.action !== 'remove')) throw new Error('Invalid final maintenance state');
       if (state.command) verifyCommand(state.command, { controllerKey: controller.publicKey, cellKey });
       if (state.receipt) { if (!state.command) throw new Error('Orphan maintenance receipt'); verifyReceipt(state.receipt, state.command); }
       return { ...state, finalized: state.finalized ?? false };
@@ -85,6 +88,7 @@ class MainCellMaintenance {
     if (!stable(softwareVersion)) throw new Error('Invalid Cell software version');
     return this.journal.exclusive(async () => {
       const state = await this.read();
+      if (state.localRevocation) return null;
       const liveKey = (await this.authority())?.publicKey ?? null;
       if (state.command && !state.receipt && state.command.authorityKey !== liveKey) state.command = await this.command(state.command.action);
       if (state.command?.action === 'update' && !state.receipt && softwareVersion === state.command.targetVersion) {
@@ -107,6 +111,14 @@ class MainCellMaintenance {
     if (state.command?.action !== 'remove') { state.command = await this.command('remove'); state.receipt = null; state.finalized = false; await this.journal.write(state); }
     return state.command;
   }); }
+  revokeLocally() { return this.journal.exclusive(async () => {
+    const state = await this.read();
+    if (state.command?.action !== 'remove' || state.receipt || state.finalized) {
+      throw new Error('Pending Cell removal required');
+    }
+    // Durable local intent is distinct from a signed receipt from the remote host.
+    if (!state.localRevocation) await this.journal.write({ ...state, localRevocation: true });
+  }); }
   accept(receipt) { return this.journal.exclusive(async () => {
     const state = await this.read();
     if (!state.command) throw new Error('No maintenance command');
@@ -116,7 +128,7 @@ class MainCellMaintenance {
   }); }
   finishRemoval() { return this.journal.exclusive(async () => {
     const state = await this.read();
-    if (state.command?.action !== 'remove' || !state.receipt) throw new Error('Verified removal receipt required');
+    if (state.command?.action !== 'remove' || (!state.receipt && !state.localRevocation)) throw new Error('Verified removal receipt required');
     state.finalized = true; await this.journal.write(state);
   }); }
   async status() {

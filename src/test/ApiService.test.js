@@ -284,3 +284,25 @@ test('only an unused invitation can be cancelled and cancellation never disables
   await assert.rejects(cancel(), { statusCode: 409 });
   assert.deepEqual(calls, [id]);
 });
+
+test('local revocation requires a queued removal, checks the active path and rejects stale inventory', async () => {
+  const { service } = fixture(), id = 'a'.repeat(32), calls = [];
+  const cell = { id, status: 'consumed', phase: 'closed', createdAt: 100,
+    settings: { desiredRevision: null, confirmedRevision: null, awaitingAck: false } };
+  const snapshot = { state: 'ready', updatedAt: 200, cells: [cell] };
+  service.cellStatus = async () => snapshot;
+  service.cellRevoker = async value => { calls.push(value); return { revoked: true }; };
+  const context = { remoteAddress: '10.8.0.2' };
+  const revoke = () => service.removeCell('signed-token', id, context, { localOnly: true });
+  await assert.rejects(revoke(), { statusCode: 409 });
+  cell.maintenance = { action: 'remove', targetVersion: null, completed: false, matchesMain: true, version: '1.0.1' };
+  snapshot.state = 'stale';
+  await assert.rejects(revoke(), { statusCode: 409 });
+  snapshot.state = 'ready';
+  service.clientManager.disableCellClients = async () => { throw new Error('current path'); };
+  await assert.rejects(revoke(), /current path/);
+  assert.equal(calls.length, 0);
+  service.clientManager.disableCellClients = async (value, ctx) => { calls.push(ctx.remoteAddress); };
+  assert.deepEqual(await revoke(), { revoked: true });
+  assert.deepEqual(calls, [context.remoteAddress, id]);
+});
