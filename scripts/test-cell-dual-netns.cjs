@@ -47,7 +47,7 @@ const env = directory => ({ ...process.env, CELL_FIELD_STATE: directory,
     AWG_MAIN_CONTROL_TCP_PORT: '53083', AWG_MAIN_BOOTSTRAP_ADDRESS: '10.90.8.1',
     AWG_MAIN_CONTROL_ADDRESS: '10.91.8.1', AWG_MAIN_ENDPOINT: endpoint,
     AWG_MAIN_USER_INTERFACE: 'awg0', AWG_MAIN_USER_PORT: '51820',
-    AWG_MAIN_USER_STATE_FILE: path.join(root, 'user-state.json'),
+    AWG_MAIN_USER_STATE_FILE: path.join(root, 'state.json'),
     AWG_MAIN_INVITATION_SOCKET: path.join(statusDir, 'control.sock'),
     AWG_MAIN_STATUS_FILE: path.join(statusDir, 'cells.json') } : {}),
   ...(directory !== mainDir ? { CELL_FIELD_PRODUCT_CELL: '1',
@@ -133,9 +133,10 @@ async function stopped(child) {
 
 async function main() {
   const mainUserKeys = await new AwgKeyManager().generateKeyPair();
+  const homeKeys = await new AwgKeyManager().generateKeyPair();
   // A real Main sidecar reads the existing panel state read-only. The lab
   // persists a synthetic panel state so the same reservation check runs here.
-  await new StateStore(path.join(root, 'user-state.json')).save({
+  await new StateStore(path.join(root, 'state.json')).save({
     version: 1, auth: { passwordHash: 'synthetic-hash', sessionSecret: 'synthetic-session' },
     server: { interfaceName: 'awg0', wanInterface: 'veth-main',
       privateKey: mainUserKeys.privateKey, publicKey: mainUserKeys.publicKey,
@@ -143,7 +144,7 @@ async function main() {
       panelPort: 51821, endpointHost: endpoint, profile: generateOfficialProfile() },
     clients: [{ id: 'synthetic-home', name: 'Synthetic Home', enabled: true,
       networkGroup: 'home', address4: '10.8.0.2',
-      privateKey: Buffer.alloc(32, 47).toString('base64'), publicKey: Buffer.alloc(32, 48).toString('base64'),
+      privateKey: homeKeys.privateKey, publicKey: homeKeys.publicKey,
       presharedKey: await new AwgKeyManager().generatePresharedKey() }],
   });
   ip(['netns', 'add', 'awgmain']);
@@ -208,6 +209,8 @@ async function main() {
   try {
     await clean.ready;
     await idle();
+    stage = 'standalone-first-backup';
+    assert.equal((await requests.requestBackup(controlSocket)).generation, 1);
     stage = 'controller-issue';
     invitation = await requests.requestInvitation(controlSocket);
     assert.match(listening(), /:53081\s/);
@@ -474,7 +477,7 @@ async function main() {
     } finally { service.child.kill('SIGTERM'); }
     await stopped(service.child);
     stage = 'terminal-cell-owned-cleanup';
-    const mainState = await new StateStore(path.join(root, 'user-state.json')).load();
+    const mainState = await new StateStore(path.join(root, 'state.json')).load();
     const artifact = require('../src/lib/AwgArtifacts').buildAwgArtifacts({ server: mainState.server, clients: mainState.clients });
     const configFile = path.join(root, 'main-user.conf');
     fs.writeFileSync(configFile, artifact.serverConfig, { mode: 0o600 });
@@ -525,6 +528,8 @@ async function main() {
         stage = 'standalone-after-last-cell';
         await idle();
         assert.match(listening(), /:51820\s/);
+        stage = 'standalone-after-revocation-backup';
+        assert.equal((await requests.requestBackup(controlSocket)).generation, 2);
         stage = 'invitation-after-last-cell';
         const newId = decodeAwgBootstrapInvitation(await requests.requestInvitation(controlSocket)).id;
         assert.match(listening(), /:53081\s/);

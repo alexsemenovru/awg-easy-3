@@ -175,6 +175,7 @@ async function runMainBootstrapCli({ args, env, input, output,
     let reconcileTimer;
     const stagedData = new Set();
     let statusRefresh = Promise.resolve();
+    let refresh = async () => {};
     let reconciliation;
     let closing = false;
     const monitor = reconciliationMonitor(reportError, now);
@@ -216,7 +217,8 @@ async function runMainBootstrapCli({ args, env, input, output,
         return await host.issueAuto();
       } catch (error) {
         await closeNetwork();
-        dormant = await host.parkIfIdle();
+        dormant = true;
+        await host.parkIfIdle();
         throw error;
       }
     });
@@ -293,7 +295,7 @@ async function runMainBootstrapCli({ args, env, input, output,
         const snapshot = newStatusSnapshot(config.statusFile);
         readySnapshot = snapshot;
         const entrySnapshot = newEntrySnapshot(path.join(path.dirname(config.statusFile), 'entries.json'));
-        const refresh = () => statusRefresh = statusRefresh.catch(() => {}).then(async () => {
+        refresh = () => statusRefresh = statusRefresh.catch(() => {}).then(async () => {
           await entrySnapshot.write(await host.entryDescriptors());
           await snapshot.write(await host.cells());
         });
@@ -308,9 +310,16 @@ async function runMainBootstrapCli({ args, env, input, output,
         statusTimer.unref();
       }
       if (config.invitationSocket) {
-        invitationListener = await listenInvitationSocket(config.invitationSocket, issue,
-          { createBackup: () => host.createBackup(), removeCell: id => host.removeCell(id),
-            cancelInvitation: id => host.cancelInvitation(id), revokeCell: id => host.revokeCell(id) });
+        // Publish the new action before the browser polls. A snapshot write
+        // failure must not make a committed operation look like a failed one.
+        const publish = work => async (...args) => {
+          const result = await work(...args);
+          await refresh().catch(() => {});
+          return result;
+        };
+        invitationListener = await listenInvitationSocket(config.invitationSocket, publish(issue),
+          { createBackup: () => host.createBackup(), removeCell: publish(id => host.removeCell(id)),
+            cancelInvitation: publish(id => host.cancelInvitation(id)), revokeCell: publish(id => host.revokeCell(id)) });
       }
       await readySnapshot?.writeReady?.();
       output.write(`${JSON.stringify({ status: 'serving',

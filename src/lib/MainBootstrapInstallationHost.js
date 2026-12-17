@@ -439,13 +439,25 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
       }
       await verifiedConfig();
       const enrollment = await bootstrapStore.read();
+      // Pre-1.0.2 installations without any invitations had no registry file.
+      // Backups require an explicit empty registry. Never replace a lost
+      // registry when the permanent AWG journal still records enrollment.
+      if (!enrollment.invitations.length) {
+        if (await deployment.store.read()) throw new Error('Missing Cell enrollment history');
+        try { await fs.lstat(bootstrapStore.filePath); }
+        catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          await bootstrapStore.write(enrollment);
+        }
+      }
       const identity = await identityStore.load('controller');
       const recovery = await new MainBackupRecovery(file('restore-recovery.json'), identity.publicKey).journal.read();
       if (recovery) {
         const current = await (await backupStore()).read();
         const authority = await authorityIdentity();
         if (!current || !authority || current.grant.generation === recovery.grant.generation
-          && current.recipients.some(key => !current.acks.some(ack => ack.cellKey === key
+          && current.recipients.some(key => enrollment.invitations.some(row => row.retiredCellKey === key) === false
+            && !current.acks.some(ack => ack.cellKey === key
             && ack.authorityKey === authority.publicKey))) {
           throw new Error('Wait for Cell recovery confirmations before creating a new backup');
         }
@@ -504,6 +516,7 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
       const keys = await keyManager.generateKeyPair();
       const profile = generateOfficialProfile();
       const config = await configStore.create({ version: 1, ...keys, profile });
+      await bootstrapStore.write({ version: 2, invitations: [] });
       if (deferNetwork) return { ready: true, role: 'controller', identity: identity.publicKey };
       const spec = await prepareBootstrapDevice({ interfaceName, listenPort,
         controllerAddress, privateKey: config.privateKey, profile,
