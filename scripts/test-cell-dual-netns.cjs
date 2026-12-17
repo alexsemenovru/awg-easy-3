@@ -48,6 +48,7 @@ const env = directory => ({ ...process.env, CELL_FIELD_STATE: directory,
     AWG_MAIN_CONTROL_ADDRESS: '10.91.8.1', AWG_MAIN_ENDPOINT: endpoint,
     AWG_MAIN_USER_INTERFACE: 'awg0', AWG_MAIN_USER_PORT: '51820',
     AWG_MAIN_USER_STATE_FILE: path.join(root, 'user-state.json'),
+    AWG_MAIN_INVITATION_SOCKET: path.join(statusDir, 'control.sock'),
     AWG_MAIN_STATUS_FILE: path.join(statusDir, 'cells.json') } : {}),
   ...(directory !== mainDir ? { CELL_FIELD_PRODUCT_CELL: '1',
     AWG_CELL_STATE_DIR: directory,
@@ -390,6 +391,7 @@ async function main() {
     stage = 'main-service-restart';
     listener.child.kill('SIGTERM');
     await stopped(listener.child);
+    let unused;
     const service = startMainService();
     try {
       await service.ready;
@@ -397,6 +399,17 @@ async function main() {
       assert.equal(statusSnapshot.state, 'ready');
       assert.equal(statusSnapshot.cells.length, 2);
       assert.equal(JSON.stringify(statusSnapshot).includes('cellKey'), false);
+      stage = 'cancel-unused-invitation';
+      const socket = path.join(statusDir, 'control.sock');
+      const { requestInvitationCancellation } = require('../src/lib/MainCellInvitationSocket');
+      unused = decodeAwgBootstrapInvitation(runMainCli('issue-auto')).id;
+      await assert.rejects(requestInvitationCancellation(socket, invitationId), /unavailable/);
+      assert.deepEqual(await requestInvitationCancellation(socket, unused), { cancelled: true });
+      const registry = JSON.parse(runMainCli('cells'));
+      assert.equal(registry.filter(row => row.status === 'consumed' && row.phase === 'closed').length, 2);
+      assert.ok(registry.some(row => row.id === unused && row.status === 'revoked' && row.phase === 'closed'));
+      assert.equal(ip(['netns', 'exec', 'awgmain', 'awg', 'show', 'awgmain8', 'peers']).trim(), '');
+      console.log('PASS cancellation retires only the unused bootstrap peer and preserves both registered Cells');
       assert.equal(JSON.parse(runMainCli('publish', secondId)).revision, 2);
       assert.equal(role('awgcell2', cell2Dir, 'sync', permanentField).status, 'applied');
       assert.equal(JSON.parse(runMainCli('settings-status', secondId)).confirmedRevision, 2);
@@ -460,7 +473,12 @@ async function main() {
     }
     const remaining = JSON.parse(runMainCli('cells'));
     stage = 'completed-cell-hidden';
-    assert.equal(remaining.length, 1); assert.equal(remaining[0].id, secondId);
+    const checkRemaining = cells => {
+      assert.equal(cells.length, 2);
+      assert.ok(cells.some(row => row.id === secondId && row.status === 'consumed' && row.phase === 'closed'));
+      assert.ok(cells.some(row => row.id === unused && row.status === 'revoked' && row.phase === 'closed'));
+    };
+    checkRemaining(remaining);
     stage = 'remaining-cell-survives-removal';
     const afterRemoval = startMainService();
     try {
@@ -471,7 +489,7 @@ async function main() {
         await new Promise(resolve => setTimeout(resolve, 1000));
       }
       assert.equal(ready, true);
-      assert.equal(JSON.parse(runMainCli('cells')).length, 1);
+      checkRemaining(JSON.parse(runMainCli('cells')));
     } finally { afterRemoval.child.kill('SIGTERM'); }
     await stopped(afterRemoval.child);
     stage = 'foreign-resource-readback';

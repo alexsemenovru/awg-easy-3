@@ -84,20 +84,27 @@ test('Cell accepts a signed data offer only after the permanent AWG sync succeed
   const connectionStore = { read: async () => ({ status: 'registered', controllerPath: {
     controllerAddress: '10.91.8.1', controlPort: 53083 } }) };
   const calls = [], identityStore = {};
+  let removing = false;
   const runtime = createPermanentCellRuntime({ stateDirectory: directory,
     connectionStore, bootstrap: bootstrap(), temporaryInterfaceName: 'awgjoin8',
     receiver: { restoreApplied: async () => ({}) },
     clientRuntime: { prepareBoot: async () => {} },
     dataPublicKey: Buffer.alloc(32, 7).toString('base64'),
-    sync: async () => { calls.push('settings'); return { status: 'no-settings' }; },
+    sync: async () => { calls.push('settings'); return { status: removing ? 'removing' : 'no-settings' }; },
     fetchDataOffer: async options => { assert.equal(options.host, '10.91.8.1');
       calls.push('fetch'); return { signed: true }; },
     receiveDataOffer: async offer => { assert.deepEqual(offer, { signed: true });
       calls.push('reserve'); },
   });
   runtime.gate.verifyCell = async () => true;
-  await runtime.syncSettings({ identityStore });
+  const stages = [];
+  await runtime.syncSettings({ identityStore, onStage: stage => stages.push(stage) });
+  assert.deepEqual(stages, ['control', 'settings', 'data']);
   assert.deepEqual(calls, ['settings', 'fetch', 'reserve']);
+  removing = true;
+  calls.length = 0;
+  assert.equal((await runtime.syncSettings({ identityStore })).status, 'removing');
+  assert.deepEqual(calls, ['settings']);
 });
 
 test('Cell acknowledges routing only after local application succeeds', async t => {

@@ -37,7 +37,8 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
     firewall: bootstrap.firewall, routes: bootstrap.routes, guard: bootstrap.guard,
     interfaceName: temporaryInterfaceName,
     verifyPermanent: connection => gate.verifyCell(connection) });
-  const syncSettings = async ({ identityStore, signal } = {}) => {
+  const syncSettings = async ({ identityStore, signal, onStage = () => {} } = {}) => {
+    onStage('control');
     signal?.throwIfAborted();
     const connection = await connectionStore.read();
     if (connection?.status !== 'registered' || !connection.controllerPath) {
@@ -46,6 +47,7 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
     if (!await gate.verifyCell(connection)) {
       throw new Error('Permanent AWG control path is not operational');
     }
+    onStage('settings');
     const result = await sync({ connectionStore, identityStore, receiver,
       host: connection.controllerPath.controllerAddress,
       port: connection.controllerPath.controlPort, transport: 'tunnel',
@@ -53,15 +55,20 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
       ...(dataPublicKey ? { dataPublicKey } : {}), ...(controlPath ? { controlPath } : {}),
       ...(receiveMaintenance ? { receiveMaintenance } : {}), ...(signal ? { signal } : {}) });
     signal?.throwIfAborted();
-    if (recoverEndpoint) await recoverEndpoint();
+    // The verified removal command has already guarded client traffic.
+    // Replaying the previous routing revision here could release that guard.
+    if (result?.status === 'removing') return result;
+    if (recoverEndpoint) { onStage('control'); await recoverEndpoint(); }
     if (receiveDataOffer && dataPublicKey) {
+      onStage('data');
       const offer = await fetchDataOffer({ connectionStore, identityStore,
         host: connection.controllerPath.controllerAddress,
         port: connection.controllerPath.controlPort, ...(signal ? { signal } : {}) });
       if (offer) {
         await receiveDataOffer(offer);
-        if (recoverEndpoint) await recoverEndpoint();
+        if (recoverEndpoint) { onStage('control'); await recoverEndpoint(); }
         if (receiveRoutingRevision) {
+          onStage('routing');
           const routing = await fetchRoutingRevision({ connectionStore, identityStore,
             host: connection.controllerPath.controllerAddress,
             port: connection.controllerPath.controlPort, ...(signal ? { signal } : {}) });
@@ -89,7 +96,7 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
     },
     syncSettings,
     createPoller: ({ identityStore, ...options } = {}) => new CellSettingsPoller({
-      ...options, sync: ({ signal } = {}) => syncSettings({ identityStore, ...(signal ? { signal } : {}) }) }),
+      ...options, sync: ({ signal, onStage } = {}) => syncSettings({ identityStore, signal, onStage }) }),
   });
 }
 

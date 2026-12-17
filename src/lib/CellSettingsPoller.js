@@ -51,14 +51,20 @@ class CellSettingsPoller {
       const attemptAt = this.now();
       this.report({ state: 'polling', lastAttemptAt: attemptAt });
       if (signal.aborted) break;
+      let stage = null;
       try {
-        await this.sync({ signal });
+        await this.sync({ signal, onStage: value => {
+          if (['control', 'settings', 'data', 'routing'].includes(value)) stage = value;
+        } });
+        if (signal.aborted) break;
         failures = 0;
         this.report({ state: 'connected', lastSuccessAt: this.now(),
-          consecutiveFailures: 0 });
-      } catch {
+          consecutiveFailures: 0, failureStage: null });
+      } catch (error) {
+        if (signal.aborted) break;
         failures++;
-        this.report({ state: 'degraded', consecutiveFailures: failures });
+        this.report({ state: 'degraded', consecutiveFailures: failures,
+          failureStage: error?.code === 'CELL_INSTALLATION_BUSY' ? 'lock' : stage });
       }
       if (signal.aborted) break;
       const delay = failures === 0 ? this.intervalMs

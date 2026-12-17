@@ -7,7 +7,7 @@ const path = require('node:path');
 const MAX_REPLY = 9000;
 const MAX_BACKUP_REPLY = 17 * 1024 * 1024;
 
-async function listenInvitationSocket(socketPath, issue, { createBackup = null, removeCell = null } = {}) {
+async function listenInvitationSocket(socketPath, issue, { createBackup = null, removeCell = null, cancelInvitation = null } = {}) {
   if (typeof issue !== 'function') throw new TypeError('Invitation issuer required');
   if (typeof socketPath !== 'string' || !path.isAbsolute(socketPath)) {
     throw new TypeError('Absolute control socket required');
@@ -39,11 +39,13 @@ async function listenInvitationSocket(socketPath, issue, { createBackup = null, 
     response.setHeader('Cache-Control', 'no-store');
     const backup = request.url === '/backup' && typeof createBackup === 'function';
     const removal = typeof removeCell === 'function' && request.url?.match(/^\/remove\/([a-f0-9]{32})$/);
-    if (request.method !== 'POST' || request.url !== '/issue' && !backup && !removal) {
+    const cancel = typeof cancelInvitation === 'function' && request.url?.match(/^\/cancel\/([a-f0-9]{32})$/);
+    if (request.method !== 'POST' || request.url !== '/issue' && !backup && !removal && !cancel) {
       response.writeHead(404).end(); return;
     }
     try {
-      const result = backup ? await createBackup() : removal ? await removeCell(removal[1]) : { code: await issue() };
+      const result = backup ? await createBackup() : removal ? await removeCell(removal[1])
+        : cancel ? await cancelInvitation(cancel[1]) : { code: await issue() };
       response.setHeader('Content-Type', 'application/json');
       const bytes = JSON.stringify(result);
       if (Buffer.byteLength(bytes) > (backup ? MAX_BACKUP_REPLY : MAX_REPLY)) throw new Error('Control reply too large');
@@ -115,4 +117,12 @@ async function requestCellRemoval(socketPath, id) {
     || !Number.isSafeInteger(value.affectedClients) || value.affectedClients < 0 || value.affectedClients > 1000) throw new Error('Invalid removal response');
   return value;
 }
-module.exports = { listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval };
+async function requestInvitationCancellation(socketPath, id) {
+  if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw new TypeError('Invalid invitation identifier');
+  const value = await requestControl(socketPath, `/cancel/${id}`, MAX_REPLY, 15000);
+  if (!value || Object.keys(value).join(',') !== 'cancelled' || value.cancelled !== true) {
+    throw new Error('Invalid cancellation response');
+  }
+  return value;
+}
+module.exports = { listenInvitationSocket, requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation };

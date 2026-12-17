@@ -270,7 +270,8 @@ async function runMainBootstrapCli({ args, env, input, output,
       }
       if (config.invitationSocket) {
         invitationListener = await listenInvitationSocket(config.invitationSocket, () => host.issueAuto(),
-          { createBackup: () => host.createBackup(), removeCell: id => host.removeCell(id) });
+          { createBackup: () => host.createBackup(), removeCell: id => host.removeCell(id),
+            cancelInvitation: id => host.cancelInvitation(id) });
       }
       discovery = await startDiscovery({ role: 'main', config, host });
       await readySnapshot?.writeReady?.();

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { ApiService } = require('./ApiService');
 const { buildAwgArtifacts } = require('./AwgArtifacts');
 const { BootstrapInstaller } = require('./BootstrapInstaller');
+const { clientTraffic } = require('./ClientTraffic');
 const { ClientManager } = require('./ClientManager');
 const { ClientDiagnostics } = require('./ClientDiagnostics');
 const { DiscoveryRelay } = require('./DiscoveryRelay');
@@ -18,7 +19,7 @@ const { SessionManager } = require('./SessionManager');
 const { StateStore } = require('./StateStore');
 const { MainCellStatusSnapshot } = require('./MainCellStatusSnapshot');
 const { MainCellEntrySnapshot } = require('./MainCellEntrySnapshot');
-const { requestInvitation, requestBackup, requestCellRemoval } = require('./MainCellInvitationSocket');
+const { requestInvitation, requestBackup, requestCellRemoval, requestInvitationCancellation } = require('./MainCellInvitationSocket');
 const { createConfigurationBackup } = require('./ConfigurationBackup');
 const { assignmentFromClient, assignmentFingerprint } = require('./CellAssignedSettings');
 
@@ -120,17 +121,24 @@ class Application {
   }
 
   async start() {
+    this.startFailureCode = 'PANEL_STATE_FAILED';
     const state = await this.store.load();
     if (!state) throw new Error('AWG-Easy 3 is not initialized; run the init command first');
     // A reused Application must not call a previous runtime's installer before
     // its new interface exists. Startup may persist data, but cannot apply rules yet.
     this.geo.install = async (snapshot, commit) => commit();
+    this.startFailureCode = 'PANEL_GEO_FAILED';
     await this.geo.load();
-    if (!this.geo.current && state.clients.some(client => client.geoPolicy && client.geoPolicy.mode !== 'off')) {
+    // Mirror the Main firewall's peer selection. An inactive or Cell-only
+    // filter must not make panel availability depend on a GeoIP download.
+    if (!this.geo.current && state.clients.some(client => !client.entryCellId
+      && clientTraffic(client).enabled && client.geoPolicy && client.geoPolicy.mode !== 'off')) {
       await this.geo.refresh();
     }
+    this.startFailureCode = 'PANEL_CONFIG_FAILED';
     const artifacts = buildAwgArtifacts({ server: state.server, clients: state.clients,
       geoDatabase: this.geo.current?.database ?? {}, entryDescriptors: await this.entryDescriptors() });
+    this.startFailureCode = 'PANEL_RUNTIME_FAILED';
     await this.applier.apply({
       serverConfig: artifacts.serverConfig,
       nftables: artifacts.nftables,
@@ -147,8 +155,10 @@ class Application {
       };
       const passwordManager = new PasswordManager({ store: this.store, serializeOperation });
       const sessionManager = new SessionManager({ store: this.store });
+      this.startFailureCode = 'PANEL_DISCOVERY_FAILED';
       this.discovery = this.discoveryFactory();
       await this.discovery.start(state);
+      this.startFailureCode = 'PANEL_START_FAILED';
       const clientManager = new ClientManager({
         store: this.store,
         applier: this.applier,
@@ -167,6 +177,8 @@ class Application {
           : { state: 'unavailable', updatedAt: null, cells: [] },
         cellInvitationIssuer: this.mainCellInvitationSocket
           ? () => requestInvitation(this.mainCellInvitationSocket) : null,
+        cellInvitationCanceller: this.mainCellInvitationSocket
+          ? id => requestInvitationCancellation(this.mainCellInvitationSocket, id) : null,
         cellRemover: this.mainCellInvitationSocket
           ? id => requestCellRemoval(this.mainCellInvitationSocket, id) : null,
         backupCreator: () => serializeOperation(() => this.mainCellInvitationSocket
@@ -175,13 +187,17 @@ class Application {
             outputDirectory: path.join(this.dataDirectory, 'backups'), withQuiesced: work => work() })),
         cellEntryDetails: this.entryDetails });
       const options = { api, publicDirectory: this.publicDirectory, reportError: this.reportError };
+      this.startFailureCode = 'PANEL_HTTP4_FAILED';
       this.http = this.httpFactory(options);
       const listening = await this.http.listen({ host: state.server.address4, port: state.server.panelPort });
       if (state.server.address6 && state.server.ipv6Subnet) {
+        this.startFailureCode = 'PANEL_HTTP6_FAILED';
         this.http6 = this.httpFactory(options);
         await this.http6.listen({ host: state.server.address6, port: state.server.panelPort });
       }
+      this.startFailureCode = 'PANEL_GEO_FAILED';
       this.geo.start();
+      this.startFailureCode = null;
       return listening;
     } catch (error) {
       try {

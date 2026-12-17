@@ -2,6 +2,10 @@
 
 window.awgCells = ({ api, node, summary, list, translate, createPoller, onClientsChanged = async () => {} }) => {
   let snapshot = null;
+  let historyOpen = false;
+  // The Main publishes a snapshot every 15 seconds. Do not re-enable a
+  // completed action when the next poll still contains the previous state.
+  const cancelled = new Set(), queued = new Set();
   const issueButton = node.querySelector?.('#issue-cell');
   const actionStatus = node.querySelector?.('#cells-action-status');
   const invitationDialog = document.querySelector?.('#cell-invitation-dialog');
@@ -37,14 +41,17 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
       summary.textContent = translate('cellsStale');
       return;
     }
-    summary.textContent = translate('cellsCount', { count: snapshot.cells.length });
-    if (snapshot.cells.length === 0) {
+    const archived = cell => cell.status === 'revoked' && cell.phase === 'closed'
+      || cancelled.has(cell.id) && cell.status === 'pending';
+    const current = snapshot.cells.filter(cell => !archived(cell));
+    const history = snapshot.cells.filter(archived);
+    summary.textContent = translate('cellsCount', { count: current.length });
+    if (current.length === 0) {
       const empty = document.createElement('p');
       empty.textContent = translate('cellsEmpty');
       list.append(empty);
-      return;
     }
-    for (const cell of snapshot.cells) {
+    for (const cell of current) {
       const row = document.createElement('div');
       row.className = 'cell-row';
       const name = document.createElement('code');
@@ -54,6 +61,26 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
         : cell.status === 'pending' ? 'cellsPending'
           : cell.phase === 'closed' ? 'cellsJoined' : 'cellsJoining');
       row.append(name, state);
+      if (cell.status === 'pending' && cell.phase === 'ready') {
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'danger';
+        cancel.textContent = translate('cellsCancel');
+        cancel.addEventListener('click', async () => {
+          if (!window.confirm(translate('cellsCancelConfirm', { id: cell.id.slice(0, 8) }))) return;
+          cancel.disabled = true;
+          try {
+            await api.cancelCellInvitation(cell.id);
+            cancelled.add(cell.id);
+            actionStatus.textContent = translate('cellsCancelled');
+            render();
+          } catch {
+            actionStatus.textContent = translate('cellsCancelError');
+            cancel.disabled = false;
+          }
+          await poller.start();
+        });
+        row.append(cancel);
+      }
       if (cell.status === 'consumed' && cell.phase === 'closed') {
         const fresh = cell.control && Number.isSafeInteger(cell.control.receivedAt)
           && cell.control.receivedAt <= Date.now() + 30000 && Date.now() - cell.control.receivedAt <= 120000;
@@ -91,7 +118,13 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
         row.append(backup);
       }
       if (cell.status === 'consumed' && cell.phase === 'closed') {
-        const pending = cell.maintenance?.action === 'remove';
+        const pending = cell.maintenance?.action === 'remove' || queued.has(cell.id);
+        if (pending) {
+          const note = document.createElement('span');
+          note.className = 'cell-removal-note';
+          note.textContent = translate('cellsRemovalHint');
+          row.append(note);
+        }
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'danger'; button.disabled = pending;
         button.textContent = translate(pending ? 'cellsRemoving' : 'cellsRemove');
@@ -102,6 +135,8 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
             const result = await api.removeCell(cell.id);
             actionStatus.textContent = translate(result?.completed ? 'cellsRemoved' : 'cellsRemoveQueued');
             button.textContent = translate('cellsRemoving');
+            queued.add(cell.id);
+            render();
             await poller.start();
           } catch { actionStatus.textContent = translate('cellsRemoveError'); button.disabled = false; }
           finally { await Promise.resolve().then(onClientsChanged).catch(() => {}); }
@@ -110,11 +145,33 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
       }
       list.append(row);
     }
+    if (history.length) {
+      const details = document.createElement('details');
+      details.className = 'cell-history';
+      details.open = historyOpen;
+      details.addEventListener('toggle', () => { historyOpen = details.open; });
+      const label = document.createElement('summary');
+      label.textContent = translate('cellsHistory', { count: history.length });
+      details.append(label);
+      for (const cell of history) {
+        const row = document.createElement('div');
+        row.className = 'cell-row';
+        row.textContent = '#' + cell.id.slice(0, 8) + ' · ' + translate('cellsRevoked');
+        details.append(row);
+      }
+      list.append(details);
+    }
   };
   const poller = createPoller({ load: signal => api.cellsInfo(signal), intervalMs: 30000,
     onData: data => {
       if (!data || !['ready', 'stale', 'unavailable'].includes(data.state)
         || !Array.isArray(data.cells)) throw new Error('Invalid Cell status');
+      if (data.state === 'ready') {
+        for (const cell of data.cells) {
+          if (cell.status !== 'pending') cancelled.delete(cell.id);
+          if (cell.status === 'revoked' || cell.maintenance?.action === 'remove') queued.delete(cell.id);
+        }
+      }
       snapshot = data;
       render();
     },
@@ -124,6 +181,6 @@ window.awgCells = ({ api, node, summary, list, translate, createPoller, onClient
       render();
     } });
   return Object.freeze({ start: () => poller.start(),
-    stop: () => { poller.stop(); snapshot = null; if (actionStatus) actionStatus.textContent = ''; if (invitationDialog?.open) invitationDialog.close(); render(); },
+    stop: () => { poller.stop(); snapshot = null; historyOpen = false; cancelled.clear(); queued.clear(); if (actionStatus) actionStatus.textContent = ''; if (invitationDialog?.open) invitationDialog.close(); render(); },
     translate: render });
 };

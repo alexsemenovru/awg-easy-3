@@ -354,6 +354,17 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
     await nextRouting.releaseCommitted();
     activeRoutingFingerprint = crypto.createHash('sha256').update(JSON.stringify(spec)).digest('hex');
   }
+  // A stale browser must never turn a cancellation into a registered Cell removal.
+  // Registration and maintenance use the same installation lock.
+  async function cancelPending(record) {
+    if (!record || !(record.status === 'pending' && record.phase === 'ready'
+      || record.status === 'revoked' && record.phase === 'closing')) {
+      throw new Error('Cell invitation is no longer pending');
+    }
+    const { coordinator: flow } = await coordinator(await verifiedConfig());
+    await flow.close(record.id, { revoke: true });
+    return { cancelled: true };
+  }
   async function issueLocked({ cellAddress, permanentCellAddress }) {
     const config = await verifiedConfig();
     const identity = await identityStore.load('controller');
@@ -370,6 +381,10 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
   }
   await prepareStateDirectory(stateDirectory);
   return Object.freeze({ bootstrapStore, identityStore, configStore, bootstrap, deployment,
+    cancelInvitation: id => locked(async () => {
+      const record = (await bootstrapStore.read()).invitations.find(item => item.id === id);
+      return cancelPending(record);
+    }),
     removeCell: id => locked(async () => {
       const record = await registeredRecord(id);
       const state = userStateFile ? await new StateStore(userStateFile).load() : null;
@@ -391,7 +406,8 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
       return require('./CellMaintenance').receiptAckFor(state.command, await identityStore.load('controller'));
     }),
     resumeMaintenance: () => locked(async () => {
-      for (const record of (await bootstrapStore.read()).invitations) {
+      const records = (await bootstrapStore.read()).invitations;
+      for (const record of records) {
         const key = record.cellKey ?? record.retiredCellKey;
         if (!key) continue;
         const store = await maintenance(key), state = await store.read();
@@ -399,6 +415,10 @@ async function openMainBootstrapInstallationHost({ stateDirectory, userStateFile
           await finalizeCellRemoval(record); await store.finishRemoval();
         }
       }
+      // Reclaim one temporary peer per cycle even when the Main never restarts.
+      const expired = records.find(item => item.status === 'revoked' && item.phase === 'closing'
+        || item.status === 'pending' && item.phase === 'ready' && item.expiresAt <= Date.now());
+      if (expired) await cancelPending(expired);
     }),
     // The panel holds its shared state-writer queue until this call returns.
     // Control/registration and reconciliation share the installation flock.

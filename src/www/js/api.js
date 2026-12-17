@@ -28,6 +28,7 @@ window.awgApi = (() => {
     diagnostics: (signal) => request('/api/v1/diagnostics', { signal }),
     cellsInfo: (signal) => request('/api/v1/cells', { signal, cache: 'no-store' }),
     issueCellInvitation: () => request('/api/v1/cells/invitations', { method: 'POST' }),
+    cancelCellInvitation: id => request(`/api/v1/cells/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     removeCell: id => request(`/api/v1/cells/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     createBackup: (password, code) => request('/api/v1/backups', json('POST', { password, code })),
     createClient: (input) => request('/api/v1/clients', json('POST', input)),

@@ -100,3 +100,39 @@ test('technical control status is explicit and stale observations never appear c
   poll.onData(sample(Date.now() - 120001));
   assert.equal(list.children[0].children[2].children[0].textContent, 'cellsControlUnknown');
 });
+
+test('current list separates history, removal receipts and unused invitations even on a delayed poll', async () => {
+  const node = element(), list = element(), summary = element(), action = element(), calls = [];
+  node.querySelector = selector => selector === '#cells-action-status' ? action : null;
+  let poll, confirmed = false;
+  const context = { window: { confirm: () => confirmed }, document: { createElement: element } };
+  vm.runInNewContext(script, context);
+  context.window.awgCells({ api: { cancelCellInvitation: async id => calls.push(id) },
+    node, list, summary, translate: (key, values) => key + (values?.count ?? ''),
+    createPoller: options => { poll = options; return { start() {}, stop() {} }; } });
+  const pending = { id: 'a'.repeat(32), status: 'pending', phase: 'ready' };
+  const joined = { id: 'b'.repeat(32), status: 'consumed', phase: 'closed', maintenance: { action: 'remove' } };
+  const history = Array.from('cdef', char => ({ id: char.repeat(32), status: 'revoked', phase: 'closed' }));
+  const snapshot = { state: 'ready', cells: [...history, joined, pending] };
+  poll.onData(snapshot);
+  assert.equal(summary.textContent, 'cellsCount2');
+  const [waiting, invitation, archive] = list.children;
+  assert.equal(archive.open, false);
+  assert.equal(archive.children.length, 5);
+  assert.equal(waiting.children.at(-1).disabled, true);
+  assert.equal(waiting.children.at(-2).textContent, 'cellsRemovalHint');
+  const cancel = invitation.children.at(-1);
+  assert.equal(cancel.textContent, 'cellsCancel');
+  await cancel.events.click();
+  assert.deepEqual(calls, []);
+  confirmed = true;
+  await cancel.events.click();
+  assert.deepEqual(calls, [pending.id]);
+  assert.equal(action.textContent, 'cellsCancelled');
+  poll.onData(snapshot);
+  assert.equal(summary.textContent, 'cellsCount1');
+  assert.equal(list.children.at(-1).children.length, 6);
+  poll.onData({ state: 'ready', cells: [{ ...pending, status: 'consumed' }] });
+  assert.equal(list.children[0].children.length, 2);
+  assert.equal(list.children[0].children[1].textContent, 'cellsJoining');
+});

@@ -121,7 +121,7 @@ if (bugReports) {
 starting.catch(async (error) => {
   console.error(error.message);
   if (bugReports) {
-    await bugReports.record('PANEL_START_FAILED');
+    await bugReports.record(application.startFailureCode || 'PANEL_START_FAILED');
     await bugReports.stop().catch(() => {});
   }
   process.exitCode = 1;

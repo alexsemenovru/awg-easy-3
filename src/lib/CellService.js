@@ -284,8 +284,17 @@ async function startCellService({ onFatal = () => {}, reportError = () => {}, di
       technicalState = 'unavailable';
     }
   }
+  const failures = { control: 'CELL_CONTROL_FAILED', settings: 'CELL_SETTINGS_FAILED',
+    data: 'CELL_DATA_FAILED', routing: 'CELL_ROUTING_FAILED', lock: 'CELL_LOCK_BUSY' };
+  let degraded = false;
   const poller = host.createPoller({ onStatus: status => {
-    if (status.state === 'degraded' && status.consecutiveFailures === 3) reportError('CELL_SYNC_FAILED');
+    if (status.state === 'degraded' && status.consecutiveFailures === 3) {
+      degraded = true;
+      reportError(failures[status.failureStage] || 'CELL_SYNC_FAILED');
+    } else if (status.state === 'connected' && degraded) {
+      degraded = false;
+      reportError('CELL_SYNC_RECOVERED');
+    }
     technical?.report(status);
   } });
   const running = poller.start();

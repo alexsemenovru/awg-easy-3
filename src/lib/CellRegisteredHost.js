@@ -52,9 +52,9 @@ async function openRegisteredCellHost({ stateDirectory, runtimeDirectory,
   }
   const lockPath = path.join(stateDirectory, 'install.lock');
   const locked = work => withLock({ lockPath, work });
-  const sync = ({ signal } = {}) => locked(() => {
+  const sync = ({ signal, onStage } = {}) => locked(() => {
     signal?.throwIfAborted();
-    return permanent.syncSettings({ identityStore, ...(signal ? { signal } : {}) });
+    return permanent.syncSettings({ identityStore, ...(onStage ? { onStage } : {}), ...(signal ? { signal } : {}) });
   });
   return Object.freeze({
     protectUserTraffic: () => locked(() => settings.adapter.prepareBoot()),
@@ -88,7 +88,8 @@ async function openRegisteredCellHost({ stateDirectory, runtimeDirectory,
       const applied = (await settings.receiver.load())?.applied;
       if (!applied) return false;
       const { settings: payload } = verifySettings(applied, settings.receiver.trust);
-      return payload.clients.some(client => client.geoPolicy.mode !== 'off');
+      return payload.clients.some(client => (client.ipv4Enabled || client.ipv6Enabled)
+        && client.geoPolicy.mode !== 'off');
     }),
     installGeoSnapshot: (snapshot, commit) => locked(async () => {
       if (!snapshot || !snapshot.database || typeof commit !== 'function') {

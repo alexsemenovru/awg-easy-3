@@ -80,3 +80,21 @@ test('stopping cancels the in-flight control poll without waiting for its timeou
   await poller.stop();
   assert.equal(poller.status.state, 'stopped');
 });
+
+test('sync diagnostics keep only known stages, distinguish lock contention and ignore shutdown', async () => {
+  const statuses = [];
+  let attempt = 0;
+  const poller = new CellSettingsPoller({ sleep: async () => {},
+    onStatus: status => statuses.push(status),
+    sync: async ({ onStage }) => {
+      attempt++;
+      if (attempt === 1) throw Object.assign(new Error('secret'), { code: 'CELL_INSTALLATION_BUSY' });
+      onStage(attempt === 2 ? 'routing' : 'secret');
+      if (attempt === 4) poller.controller.abort();
+      throw new Error('secret');
+    } });
+  await poller.start();
+  assert.deepEqual(statuses.filter(item => item.state === 'degraded').map(item => item.failureStage),
+    ['lock', 'routing', null]);
+  assert.equal(JSON.stringify(statuses).includes('secret'), false);
+});

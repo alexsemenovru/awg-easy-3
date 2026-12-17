@@ -67,7 +67,7 @@ test('registered Cell changes GeoIP under the same lock and rolls back failed co
     publicKey: Buffer.alloc(32, 5).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64'), address4: '10.88.8.2',
     networkGroup: 'guest', ipv4Enabled: true, ipv6Enabled: false,
     geoPolicy: { mode: 'block', countries: ['RU'] } }] };
-  const applied = signSettings({ cellKey, revision: 1, settings },
+  let applied = signSettings({ cellKey, revision: 1, settings },
     identity.privateKey.export({ format: 'pem', type: 'pkcs8' }));
   let previous = { RU: { ipv4: ['198.51.100.1/32'], ipv6: [] } };
   const next = { RU: { ipv4: ['198.51.100.2/32'], ipv6: [] } };
@@ -104,4 +104,8 @@ test('registered Cell changes GeoIP under the same lock and rolls back failed co
   previous = {};
   await host.installGeoSnapshot({ database: next }, async () => { events.push('commit'); });
   assert.deepEqual(events, ['commit']);
+  settings.clients[0].ipv4Enabled = false;
+  applied = signSettings({ cellKey, revision: 2, settings },
+    identity.privateKey.export({ format: 'pem', type: 'pkcs8' }));
+  assert.equal(await host.requiresGeoDatabase(), false);
 });

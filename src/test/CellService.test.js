@@ -20,12 +20,12 @@ const newDataIdentity = () => ({ ensure: async () => ({ privateKey: 'data-privat
   publicKey: Buffer.alloc(32, 12).toString('base64') }) });
 
 test('Cell service restores signed state before polling and closes poller only', async () => {
-  const order = [];
+  const order = [], reports = [];
   let args;
   let complete;
   const running = new Promise(resolve => { complete = resolve; });
   const service = await startCellService({ config: config(), newDataIdentity,
-    bootstrapHost: bootstrapHost(),
+    bootstrapHost: bootstrapHost(), reportError: code => reports.push(code),
     newStore: (filename, reserved) => {
       assert.equal(filename, path.join(config().stateDirectory, 'user-config.json'));
       assert.deepEqual(reserved, { interfaceName: 'awguser0', listenPort: 51830 });
@@ -41,10 +41,19 @@ test('Cell service restores signed state before polling and closes poller only',
       order.push('registered');
       return { protectUserTraffic: async () => { order.push('guard'); },
         recoverBoot: async () => { order.push('restore'); return { configured: true }; },
-        createPoller: () => ({ start: () => { order.push('poll'); return running; },
+        createPoller: ({ onStatus }) => ({ start: () => {
+          order.push('poll');
+          for (const consecutiveFailures of [1, 2, 3, 4]) {
+            onStatus({ state: 'degraded', consecutiveFailures, failureStage: 'routing' });
+          }
+          onStatus({ state: 'connected' });
+          onStatus({ state: 'connected' });
+          return running;
+        },
           stop: async () => { order.push('stop'); complete(); } }) };
     } });
   assert.equal(service.status, 'serving');
+  assert.deepEqual(reports, ['CELL_ROUTING_FAILED', 'CELL_SYNC_RECOVERED']);
   assert.deepEqual(await args.geoDatabase(), { RU: { ipv4: [], ipv6: [] } });
   assert.deepEqual(order, ['geo', 'registered', 'guard', 'restore', 'poll', 'geo-start']);
   await service.close();

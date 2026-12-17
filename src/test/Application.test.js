@@ -107,7 +107,7 @@ test('Main starts with a retained Cell-entry profile before the Cell rejoins aft
   const original = stateFixture();
   application.store.load = async () => validateState({ ...original, version: 4,
     clients: [...original.clients, { id: 'remote', name: 'Remote', networkGroup: 'guest',
-      entryCellId: id, enabled: true, address4: '10.64.0.2',
+      entryCellId: id, enabled: true, address4: '10.64.0.2', geoPolicy: { mode: 'block', countries: ['RU'] },
       privateKey: 'remote-private', publicKey: Buffer.alloc(32, 8).toString('base64'), presharedKey: Buffer.alloc(32, 13).toString('base64') }] });
   const descriptor = { version: 1, endpointHost: 'cell.example.test', endpointPort: 51830,
     serverPublicKey: Buffer.alloc(32, 4).toString('base64'),
@@ -137,6 +137,7 @@ test('GeoIP missing database recovery failure never applies unrestricted rules',
   application.store.load = async () => geoState();
   application.geo.refresh = async () => { throw new Error('Source unavailable'); };
   await assert.rejects(application.start(), /Source unavailable/);
+  assert.equal(application.startFailureCode, 'PANEL_GEO_FAILED');
   assert.deepEqual(calls, []);
   assert.equal(application.state, null);
 });
@@ -146,12 +147,14 @@ test('GeoIP incomplete cached database refuses startup rather than omitting filt
   application.store.load = async () => geoState();
   application.geo.current = { database: { CN: { ipv4: ['192.0.2.0/24'], ipv6: [] } } };
   await assert.rejects(application.start(), /country unavailable/);
+  assert.equal(application.startFailureCode, 'PANEL_CONFIG_FAILED');
   assert.deepEqual(calls, []);
 });
 
 test('rolls runtime back when discovery startup fails', async () => {
   const { application, calls } = fixture({ discoveryStart: () => { throw new Error('discovery failed'); } });
   await assert.rejects(application.start(), /discovery failed/);
+  assert.equal(application.startFailureCode, 'PANEL_DISCOVERY_FAILED');
   assert.deepEqual(calls, [
     ['runtime-apply'],
     ['discovery-start', 'awg0'],
@@ -164,6 +167,7 @@ test('rolls runtime back when discovery startup fails', async () => {
 test('closes discovery and runtime when panel bind fails', async () => {
   const { application, calls } = fixture({ httpListen: () => { throw new Error('address in use'); } });
   await assert.rejects(application.start(), /address in use/);
+  assert.equal(application.startFailureCode, 'PANEL_HTTP4_FAILED');
   assert.deepEqual(calls, [
     ['runtime-apply'],
     ['discovery-start', 'awg0'],
@@ -219,4 +223,16 @@ test('settings reports only saved public settings and does not start the runtime
   assert.deepEqual(calls, []);
   application.store.load = async () => null;
   await assert.rejects(application.settings(), /not initialized/);
+});
+
+test('a disabled filtered profile does not require the GeoIP source during startup', async () => {
+  const { application } = fixture();
+  const state = stateFixture();
+  const guest = { ...state.clients[0], id: 'guest', name: 'Guest', enabled: false, ipv4Enabled: false, ipv6Enabled: false,
+    networkGroup: 'guest', address4: '10.8.0.3', publicKey: 'guest-public', privateKey: 'guest-private',
+    geoPolicy: { mode: 'block', countries: ['RU'] } };
+  application.store.load = async () => validateState({ ...state, version: 4, clients: [...state.clients, guest] });
+  application.geo.refresh = async () => { throw new Error('offline'); };
+  await application.start();
+  await application.stop();
 });

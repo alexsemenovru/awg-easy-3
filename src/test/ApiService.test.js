@@ -261,3 +261,26 @@ test('changes the password and clears the now-invalid session', async () => {
   assert.equal(result.cookie, 'session=; Max-Age=0');
   assert.equal(service.logout().cookie, 'session=; Max-Age=0');
 });
+
+test('only an unused invitation can be cancelled and cancellation never disables registered profiles', async () => {
+  const { service } = fixture(), id = 'a'.repeat(32), calls = [];
+  const cell = { id, status: 'pending', phase: 'ready', createdAt: 100 };
+  let snapshot = { state: 'ready', updatedAt: 200, cells: [cell] };
+  service.cellStatus = async () => snapshot;
+  service.clientManager.disableCellClients = async () => calls.push('disable');
+  service.cellRemover = async () => calls.push('remove');
+  service.cellInvitationCanceller = async value => { calls.push(value); return { cancelled: true }; };
+  const cancel = () => service.cancelCellInvitation('signed-token', id);
+  await assert.rejects(service.cancelCellInvitation('wrong', id), { statusCode: 401 });
+  await assert.rejects(service.cancelCellInvitation('signed-token', 'bad'), { statusCode: 400 });
+  await assert.rejects(service.removeCell('signed-token', id), { statusCode: 409 });
+  assert.deepEqual(await cancel(), { cancelled: true });
+  service.cellInvitationCanceller = async () => { throw new Error('private data'); };
+  await assert.rejects(cancel(), { statusCode: 503, message: 'Invitation cancellation unavailable' });
+  snapshot.state = 'stale';
+  await assert.rejects(cancel(), { statusCode: 409 });
+  snapshot = { state: 'ready', updatedAt: 201, cells: [{ ...cell, status: 'consumed', phase: 'closed',
+    settings: { desiredRevision: null, confirmedRevision: null, awaitingAck: false } }] };
+  await assert.rejects(cancel(), { statusCode: 409 });
+  assert.deepEqual(calls, [id]);
+});

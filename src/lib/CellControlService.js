@@ -268,7 +268,7 @@ async function syncCellSettings({ connectionStore, identityStore, receiver, host
     const command = (await exchange('maintenance', { version })).maintenance;
     if (command !== null) {
       await receiveMaintenance(command);
-      if (command.action === 'remove') return { status: 'no-settings' };
+      if (command.action === 'remove') return { status: 'removing' };
     }
   }
   if (dataPublicKey !== undefined) {

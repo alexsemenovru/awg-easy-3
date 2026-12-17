@@ -64,7 +64,7 @@ const exportFileName = (name) => {
 class ApiService {
   constructor({ store, passwordManager, sessionManager, clientManager, diagnostics,
     geoStatus = () => ({}), cellStatus = async () => ({ state: 'unavailable', updatedAt: null, cells: [] }),
-    cellInvitationIssuer = null, backupCreator = null, cellRemover = null,
+    cellInvitationIssuer = null, cellInvitationCanceller = null, backupCreator = null, cellRemover = null,
     cellEntryDetails = async () => ({}),
     qrGenerator = defaultQrGenerator, clock = () => Date.now() } = {}) {
     if (!store || typeof store.load !== 'function') throw new TypeError('store must provide load');
@@ -92,6 +92,7 @@ class ApiService {
     this.cellStatus = cellStatus;
     this.cellInvitationIssuer = cellInvitationIssuer;
     this.cellRemover = cellRemover;
+    this.cellInvitationCanceller = cellInvitationCanceller;
     this.cellRemovalQueue = Promise.resolve();
     this.backupCreator = backupCreator;
     this.backupQueue = Promise.resolve();
@@ -291,6 +292,17 @@ class ApiService {
     const result = this.cellInvitationQueue.then(issue);
     this.cellInvitationQueue = result.catch(() => {});
     return result;
+  }
+
+  async cancelCellInvitation(token, id) {
+    await this.authorize(token);
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw new ApiError(400, 'Invalid invitation identifier');
+    if (!this.cellInvitationCanceller) throw new ApiError(503, 'Main Node is not enabled');
+    const inventory = await this.cellsInfo(token);
+    if (inventory.state !== 'ready' || !inventory.cells.some(cell => cell.id === id
+      && cell.status === 'pending' && cell.phase === 'ready')) throw new ApiError(409, 'Invitation unavailable');
+    try { return await this.cellInvitationCanceller(id); }
+    catch { throw new ApiError(503, 'Invitation cancellation unavailable'); }
   }
 
   async removeCell(token, id, context) {

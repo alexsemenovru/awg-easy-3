@@ -50,6 +50,11 @@ const fixture = async (t) => {
         { statusCode: 401 });
       return { state: 'unavailable', updatedAt: null, cells: [] };
     },
+    cancelCellInvitation: async (token, id) => {
+      if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
+      calls.push(['cancel', id]);
+      return { cancelled: true };
+    },
     issueCellInvitation: async token => {
       if (token !== 'valid') throw Object.assign(new Error('Authentication required'), { statusCode: 401 });
       calls.push(['issueCellInvitation']);
@@ -244,4 +249,18 @@ test('rejects cross-site mutations, oversized bodies and legacy endpoints', asyn
   });
   assert.equal(oversized.status, 413);
   assert.equal((await request(port, 'GET', '/api/wireguard/backup')).status, 404);
+});
+
+test('cancelling an invitation requires a session and same origin', async t => {
+  const { calls, port } = await fixture(t);
+  const id = 'a'.repeat(32), path = '/api/v1/cells/invitations/' + id;
+  assert.equal((await request(port, 'DELETE', path)).status, 401);
+  const cookie = 'awg_easy_3_session=valid';
+  assert.equal((await request(port, 'DELETE', path, { cookie,
+    headers: { Origin: 'http://attacker.example' } })).status, 403);
+  const reply = await request(port, 'DELETE', path, { cookie });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.headers['cache-control'], 'no-store');
+  assert.deepEqual(JSON.parse(reply.body), { cancelled: true });
+  assert.deepEqual(calls, [['cancel', id]]);
 });
