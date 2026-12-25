@@ -23,11 +23,14 @@ async function main(action) {
     await host.initialize({ identity, connection, containerId: process.env.MAINTENANCE_CONTAINER_ID,
       imageId: process.env.MAINTENANCE_IMAGE_ID }); return;
   }
+  const readRequest = async () => {
+    const anchor = await host.anchor.read();
+    return new BackupJournal(path.join(root, 'maintenance/request.json'),
+      value => verifyHostRequest(value, anchor), 8192).read();
+  };
   let requestedId = '-';
   if (action === 'check') {
-    const anchor = await host.anchor.read();
-    const request = await new BackupJournal(path.join(root, 'maintenance/request.json'),
-      value => verifyHostRequest(value, anchor), 8192).read();
+    const request = await readRequest();
     if (!request) return;
     requestedId = request.command.id;
     await host.prepare(request, request.command.version === 2 ? await epochFor(connectionStore, connection) : null);
@@ -41,7 +44,8 @@ async function main(action) {
   if (action === 'removed') { await host.advance('container-removed'); return; }
   if (action === 'plan-replacement') {
     await host.planReplacement(process.env.MAINTENANCE_IMAGE_ID,
-      state.command.version === 2 ? await epochFor(connectionStore, connection) : null);
+      state.command.version === 2 ? await epochFor(connectionStore, connection) : null,
+      state.command.version === 2 ? await readRequest() : null);
     return;
   }
   if (action === 'replace') {

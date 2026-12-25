@@ -4,11 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { once } = require('node:events');
+const { localReplica } = require('./localReleaseReplica');
 const { identity } = require('../lib/CellRegistration');
 const { ControlIdentityStore } = require('../lib/ControlIdentityStore');
 const { BackupJournal } = require('../lib/BackupJournal');
-const { verifyMutable } = require('../lib/DhtDiscoveryRuntime');
 const { CellMaintenanceHost } = require('../lib/CellMaintenanceHost');
 const { MainCellMaintenance, sign, verifyCommand, verifyHostRequest } = require('../lib/CellMaintenance');
 const { announce, validateNotice, releaseItem, decodeItem, releaseUpdate } = require('../lib/MainRelease');
@@ -64,14 +63,10 @@ test('BEP 44 record binds format, version, endpoint, sequence, controller and pi
 
 test('outbound-only worker publishes and finds a new shared port on a local BEP 44 replica', { timeout: 35000 }, async t => {
   const f = await fixture(t);
-  const { default: DHT } = await import('bittorrent-dht');
-  const seed = new DHT({ bootstrap: false, verify: verifyMutable });
+  const seed = await localReplica();
   t.after(() => new Promise(resolve => seed.destroy(resolve)));
   const seen = [];
   seed._rpc.on('query', query => seen.push([String(query.q), query.ro]));
-  const listening = once(seed, 'listening');
-  seed.listen(0, '127.0.0.1');
-  await listening;
   const mode = 'lab:127.0.0.1:' + seed.address().port;
   assert.equal((await publishRelease({ ...f.source, mode })).accepted, 1);
   const command = await checkRelease({ ...f.options, mode });
@@ -104,11 +99,13 @@ test('monotonic notices survive restart, removal and enrollment changes take pri
   const queued = await check(11);
   assert.equal(await check(12, { softwareVersion: '1.0.4' }), undefined);
   assert.equal((await f.queue.read()).command.id, queued.id);
-  const newer = await check(13);
+  assert.equal(await check(13), undefined);
+  assert.equal((await f.queue.read()).command.id, queued.id);
+  const newer = await check(14, { port: 51820 });
   assert.notEqual(newer.id, queued.id);
   await checkRelease({ ...f.options, request: async () => {
     f.connection.invitationId = 'new';
-    return f.notice(14);
+    return f.notice(15);
   } });
   assert.equal((await f.queue.read()).command.id, newer.id);
   const main = new MainCellMaintenance(path.join(f.root, 'maintenance.json'), { controller: f.controller,
@@ -118,10 +115,10 @@ test('monotonic notices survive restart, removal and enrollment changes take pri
   assert.equal((await main.status()).matchesMain, true);
   await checkRelease({ ...f.options, request: async () => {
     await f.queue.write(f.wrap(await main.remove()));
-    return f.notice(15);
+    return f.notice(16);
   } });
   assert.equal((await f.queue.read()).command.action, 'remove');
-  assert.equal(await check(16), undefined);
+  assert.equal(await check(17), undefined);
 });
 
 test('root authorizes only fresh forward updates and resumes only a pinned replacement', async t => {
@@ -138,8 +135,10 @@ test('root authorizes only fresh forward updates and resumes only a pinned repla
   await f.host.prepare(f.wrap(first), epoch);
   await assert.rejects(f.host.prepare(f.wrap(update(9)), epoch));
   const imageId = 'sha256:' + 'c'.repeat(64);
-  await assert.rejects(f.host.planReplacement(imageId, { key: null }));
-  await f.host.planReplacement(imageId, epoch);
+  await assert.rejects(f.host.planReplacement(imageId, { key: null }, f.wrap(first)));
+  await assert.rejects(f.host.planReplacement(imageId, epoch, f.wrap(update(11))), /superseded/);
+  await assert.rejects(f.host.planReplacement(imageId, epoch, null));
+  await f.host.planReplacement(imageId, epoch, f.wrap(first));
   assert.equal((await f.host.prepare(f.wrap(update(11)), epoch)).command.id, first.id);
   await new CellMaintenanceHost(path.join(f.root, 'host')).replace({ imageId, containerId: 'd'.repeat(64) });
   assert.equal((await f.host.read()).phase, 'complete');

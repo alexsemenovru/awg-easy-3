@@ -56,16 +56,14 @@ class CellMaintenanceHost {
     verifyHostRequest(request, anchor);
     return this.operation.exclusive(async () => {
       let state = await this.operation.read();
+      // After pinning the replacement the old container may already be gone.
+      // Resume that exact operation, even if the announcement has expired.
+      if (state?.phase === 'queued' && state.replacementImageId) return state;
+      if (state?.phase === 'complete' && state.command.id === request.command.id) return state;
       if (request.command.version === 2) {
         if (state?.command.action === 'remove') throw new Error('Cell removal pending');
-        if (state?.phase !== 'complete' || state.command.id !== request.command.id) {
-          if (!state?.replacementImageId || state.phase !== 'queued') {
-            await this.authorizeRelease(request.command, { ...anchor, authorityKey: epoch?.key });
-          }
-        }
+        await this.authorizeRelease(request.command, { ...anchor, authorityKey: epoch?.key });
       }
-      if (state && state.command.id !== request.command.id && state.command.action === 'update'
-        && state.phase === 'queued' && state.replacementImageId) return state;
       if (state && state.command.id !== request.command.id && !['queued', 'complete'].includes(state.phase)) {
         throw new Error('Terminal operation is still pending');
       }
@@ -97,13 +95,17 @@ class CellMaintenanceHost {
       || next.indexOf(phase) > next.indexOf(state.phase) + 1) throw new Error('Invalid host maintenance transition');
     return this.operation.write({ ...state, phase });
   }); }
-  async planReplacement(imageId, epoch) {
+  async planReplacement(imageId, epoch, currentRequest) {
     if (!image(imageId)) throw new Error('Invalid replacement image');
     const state = await this.read();
     if (state.command.action !== 'update' || state.phase !== 'queued') throw new Error('No pending update');
     if (state.replacementImageId && state.replacementImageId !== imageId) throw new Error('Replacement image intent changed');
     if (state.command.version === 2 && !state.replacementImageId) {
-      await this.authorizeRelease(state.command, { ...await this.anchor.read(), authorityKey: epoch?.key });
+      const trust = { ...await this.anchor.read(), authorityKey: epoch?.key };
+      if (verifyHostRequest(currentRequest, trust).command.id !== state.command.id) {
+        throw new Error('Release request superseded during image verification');
+      }
+      await this.authorizeRelease(state.command, trust);
     }
     await this.operation.write({ ...state, replacementImageId: imageId });
   }

@@ -36,7 +36,7 @@ async function publishRelease({ config, host, transport = 'legacy', softwareVers
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const trust = { controllerKey: controller.publicKey, authorityKey: authority?.publicKey ?? null };
   const seq = await cursor(directory, trust).reserve();
-  if (signal?.aborted || !await active()) return;
+  if (!await active() || signal?.aborted) return;
   const notice = announce({ controller, authority, softwareVersion, host: address,
     port: config.resources.userUdpPorts[0], transport, seq });
   return request({ mode, directory, trust, notice }, signal);
@@ -91,6 +91,14 @@ async function checkRelease({ config, bootstrapHost, mode = 'public', request = 
     if (!newer(x.softwareVersion, installed) || last && (newer(last.targetVersion, x.softwareVersion)
       || last.targetVersion === x.softwareVersion && (last.version === 1
         || last.authorityKey === epoch.key && last.notice.release.seq >= x.seq))) {
+      await watermark.write(x.seq);
+      return;
+    }
+    // Keep an unexpired intent stable during the supervisor's download.
+    // Rotate it before expiry so the next attempt has a fresh proof.
+    if (last?.version === 2 && last.authorityKey === epoch.key && last.targetVersion === x.softwareVersion
+      && last.notice.release.host === x.host && last.notice.release.port === x.port
+      && last.notice.release.transport === x.transport && last.notice.release.expiresAt > Date.now() + 15 * 60000) {
       await watermark.write(x.seq);
       return;
     }

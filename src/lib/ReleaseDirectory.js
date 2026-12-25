@@ -62,7 +62,7 @@ async function exchange({ mode, directory, trust, notice }) {
     if (notice) {
       return await new Promise((resolve, reject) => {
         client.put(releaseItem(notice), (err, stored, accepted) => {
-          if (err || !target.equals(stored) || !Number.isSafeInteger(accepted) || accepted < 1) {
+          if (err || !Buffer.isBuffer(stored) || !target.equals(stored) || !Number.isSafeInteger(accepted) || accepted < 1) {
             reject(new Error('Unconfirmed Main release'));
           } else resolve({ accepted });
         });

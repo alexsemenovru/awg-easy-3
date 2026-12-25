@@ -7,7 +7,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const { ControlIdentityStore } = require('../src/lib/ControlIdentityStore');
-const { MainCellMaintenance, sign, verifyHostRequest } = require('../src/lib/CellMaintenance');
+const { MainCellMaintenance, sign, verifyHostRequest, newer } = require('../src/lib/CellMaintenance');
+const { publishRelease, releaseProbe } = require('../src/lib/ReleaseRecovery');
+const { localReplica } = require('../src/test/localReleaseReplica');
+const { CellAwgConnectionStore } = require('../src/lib/CellAwgConnectionStore');
 const { CellMaintenanceHost } = require('../src/lib/CellMaintenanceHost');
 const { CellControlService } = require('../src/lib/CellControlService');
 const { verifyControlReply } = require('../src/lib/CellControlProtocol');
@@ -29,9 +32,13 @@ async function main() {
   if (!fixture.startsWith('/var/tmp/awg-maintenance-fixture-') || (await fs.readFile(path.join(fixture, '.allow-export'), 'utf8')).trim() !== 'synthetic-cell-only') throw new Error('Synthetic fixture required');
   const image = run('image', 'inspect', '-f', '{{.Id}}', process.argv[2]); assert.match(image, /^sha256:[a-f0-9]{64}$/);
   const manifest = require('../src/package.json');
+  const installed = run('run', '--rm', '--network', 'none', '--entrypoint', 'node', image, '-p', "require('/app/package.json').version");
+  const supplied = process.argv[4];
+  if (!supplied) assert.equal(installed, manifest.version);
   const version = manifest.version.split('.').map(Number);
   version[2]++;
-  const next = version.join('.');
+  const next = supplied ? manifest.version : version.join('.');
+  assert.ok(newer(next, installed));
   const directory = await fs.mkdtemp('/var/tmp/awg-update-host-'); await fs.chmod(directory, 0o700);
   await fs.copyFile(path.join(root, 'cell-maintenance.sh'), path.join(directory, 'cell-maintenance.sh'));
   await fs.cp(path.join(root, 'lib'), path.join(directory, 'lib'), { recursive: true });
@@ -46,12 +53,14 @@ async function main() {
   const nextManifest = path.join(directory, 'package.json');
   await fs.writeFile(nextManifest, JSON.stringify({ ...manifest, version: next }));
   const tag = `awg-easy-3:synthetic-update-${Date.now()}`;
-  const template = run('create', '--network', 'none', image);
-  try {
-    run('cp', nextManifest, `${template}:/app/package.json`);
-    run('commit', template, tag);
-  } finally { run('rm', '-v', template); }
-  const candidate = run('image', 'inspect', '-f', '{{.Id}}', tag);
+  if (!supplied) {
+    const template = run('create', '--network', 'none', image);
+    try {
+      run('cp', nextManifest, `${template}:/app/package.json`);
+      run('commit', template, tag);
+    } finally { run('rm', '-v', template); }
+  }
+  const candidate = run('image', 'inspect', '-f', '{{.Id}}', supplied || tag);
   const official = `ghcr.io/alexsemenovru/awg-easy-3:${next}`;
   const digest = `ghcr.io/alexsemenovru/awg-easy-3@sha256:${'a'.repeat(64)}`;
   // Test-only remote boundary adapter. Never copied into the real installation.
@@ -106,11 +115,40 @@ docker() {
       assert.equal(reply.ok, true, 'Main rejected the version report');
       return verifyControlReply(reply, controller.publicKey, JSON.parse(bytes).requestId).maintenance;
     };
-    const command = await reportVersion(previous);
-    assert.equal(command.targetVersion, next);
-    await new BackupJournal(path.join(directory, 'cell-data/maintenance/request.json'),
-      value => verifyHostRequest(value, { controllerKey: controller.publicKey, cellKey: cell.publicKey }), 8192)
-      .write(sign({ version: 1, command }, cell.privateKey, 'network-maintenance-host/v1'));
+    if (process.env.AWG_LAB_RELEASE_NOTICE === '1') {
+      assert.equal(supplied, undefined);
+      const stateDirectory = path.join(directory, 'cell-data');
+      const identityStore = new ControlIdentityStore(path.join(stateDirectory, 'identity.json'));
+      const connectionStore = new CellAwgConnectionStore(path.join(stateDirectory, 'connection.json'), identityStore);
+      const queue = new BackupJournal(path.join(stateDirectory, 'maintenance/request.json'),
+        value => verifyHostRequest(value, { controllerKey: controller.publicKey, cellKey: cell.publicKey }), 8192);
+      // The exported fixture comes from the signed-removal test. Model the
+      // same enrollment before removal, in this private disposable copy only.
+      if ((await queue.read())?.command.action === 'remove') await fs.unlink(queue.filePath);
+      const seed = await localReplica();
+      const mode = 'lab:127.0.0.1:' + seed.address().port;
+      const probe = releaseProbe({ config: { stateDirectory }, bootstrapHost: { connectionStore, identityStore }, mode });
+      try {
+        await publishRelease({ mode, softwareVersion: next, transport: 'shared',
+          config: { stateDirectory: directory, endpointHost: '192.0.2.9', resources: { userUdpPorts: [443] } },
+          host: { identityStore: { load: async () => controller },
+            bootstrapStore: { read: async () => ({ invitations: [{ status: 'consumed', phase: 'closed', cellKey: cell.publicKey }] }) } } });
+        for (let i = 0; i < 3; i++) await probe.report({ state: 'degraded', failureStage: 'control' });
+        const { command } = await queue.read();
+        assert.equal(command.version, 2);
+        assert.equal(command.targetVersion, next);
+        assert.equal(command.notice.release.port, 443);
+      } finally {
+        await probe.close();
+        await new Promise(resolve => seed.destroy(resolve));
+      }
+    } else {
+      const command = await reportVersion(previous);
+      assert.equal(command.targetVersion, next);
+      await new BackupJournal(path.join(directory, 'cell-data/maintenance/request.json'),
+        value => verifyHostRequest(value, { controllerKey: controller.publicKey, cellKey: cell.publicKey }), 8192)
+        .write(sign({ version: 1, command }, cell.privateKey, 'network-maintenance-host/v1'));
+    }
     const supervisor = path.join(directory, 'cell-maintenance.sh');
     const initialized = await shell(supervisor, '--init');
     assert.equal(initialized.code, 0, `Initial supervisor setup: ${initialized.output}`);
@@ -133,10 +171,11 @@ docker() {
     assert.deepEqual(await main.status(), { version: next, action: null, targetVersion: null, completed: false, matchesMain: true });
     assert.equal((await shell(supervisor)).code, 0);
     assert.equal(run('inspect', '-f', '{{.Id}}', 'network-relay'), replacement);
-    console.log('PASS real Compose replacement, forward retry and authenticated version confirmation from the new container (local registry fixture)');
+    console.log('PASS ' + installed + ' -> ' + next + ' via ' + (state.command.version === 2 ? 'DHT notice' : 'Main command')
+      + ', Compose replacement, forward retry and authenticated version confirmation (local registry fixture)');
   } finally {
     try { compose(['down']); } catch {}
-    run('image', 'rm', tag);
+    if (!supplied) run('image', 'rm', tag);
   }
 }
 main().catch(error => {
