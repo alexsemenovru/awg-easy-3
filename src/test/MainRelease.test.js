@@ -121,6 +121,45 @@ test('monotonic notices survive restart, removal and enrollment changes take pri
   assert.equal(await check(17), undefined);
 });
 
+test('a change of restore authority or a removal during lookup invalidates the response', async t => {
+  const f = await fixture(t);
+  const original = f.connection.authorityKey;
+  await checkRelease({ ...f.options, request: async () => {
+    f.connection.authorityKey = identity().publicKey;
+    return f.notice(1);
+  } });
+  assert.equal(await f.queue.read(), null);
+  f.connection.authorityKey = original;
+  const previous = await checkRelease({ ...f.options, request: async () => f.notice(2, { now: Date.now() - 35 * 60000 }) });
+  const refreshed = await checkRelease({ ...f.options, request: async () => f.notice(3) });
+  assert.notEqual(previous.id, refreshed.id);
+  const main = new MainCellMaintenance(path.join(f.root, 'maintenance.json'), { controller: f.controller,
+    authority: async () => f.authority, cellKey: f.cell.publicKey, endpointHost: 'example.com', version: '1.0.3' });
+  const epoch = { key: original };
+  await f.host.prepare(f.wrap(refreshed), epoch);
+  const removal = f.wrap(await main.remove());
+  await assert.rejects(f.host.planReplacement('sha256:' + 'c'.repeat(64), epoch, removal), /superseded/);
+  await f.host.prepare(removal);
+  await assert.rejects(f.host.prepare(f.wrap(refreshed), epoch), /removal pending/);
+});
+
+test('publisher uses an active registration, public IPv4 and the installed port without sending private keys', async t => {
+  const f = await fixture(t);
+  const config = { ...f.source.config, endpointHost: 'test.invalid', resources: { userUdpPorts: [40123] } };
+  const lookup = async () => [{ address: '127.0.0.1' }, { address: '8.8.8.8' }];
+  const request = async value => {
+    assert.deepEqual(Object.keys(value).sort(), ['directory', 'mode', 'notice', 'trust']);
+    assert.ok(!JSON.stringify(value).includes('PRIVATE KEY'));
+    return validateNotice(value.notice, f.trust, Date.now()).release;
+  };
+  const release = await publishRelease({ config, host: f.source.host, request, lookup });
+  assert.equal(release.softwareVersion, require('../package.json').version);
+  assert.equal(release.transport, 'legacy');
+  assert.equal(release.host, '8.8.8.8');
+  assert.equal(release.port, 40123);
+  assert.ok((await publishRelease({ config, host: f.source.host, request, lookup })).seq > release.seq);
+});
+
 test('root authorizes only fresh forward updates and resumes only a pinned replacement', async t => {
   const f = await fixture(t);
   const epoch = { key: f.authority.publicKey };

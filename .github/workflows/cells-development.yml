@@ -159,6 +159,13 @@ jobs:
           set -euo pipefail
           sudo env AWG_DISPOSABLE_HOST_TEST=1 "$(command -v node)" \
             scripts/test-cell-update-host.cjs awg-easy-3:cells-ci /var/tmp/awg-maintenance-fixture-ci
+      - name: Recover an update from a signed release on a loopback-only DHT replica
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo env AWG_DISPOSABLE_HOST_TEST=1 AWG_LAB_RELEASE_NOTICE=1 \
+            unshare -n sh -ec 'ip link set lo up; exec "$@"' sh "$(command -v node)" \
+            scripts/test-cell-update-host.cjs awg-easy-3:cells-ci /var/tmp/awg-maintenance-fixture-ci
   live-cell-restore:
     runs-on: ubuntu-latest
     timeout-minutes: 25
