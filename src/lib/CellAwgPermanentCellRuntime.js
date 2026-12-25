@@ -37,7 +37,8 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
     firewall: bootstrap.firewall, routes: bootstrap.routes, guard: bootstrap.guard,
     interfaceName: temporaryInterfaceName,
     verifyPermanent: connection => gate.verifyCell(connection) });
-  const syncSettings = async ({ identityStore, signal, onStage = () => {} } = {}) => {
+  const syncSettings = async ({ identityStore, signal, onStage: observer } = {}) => {
+    const onStage = observer ?? (() => {});
     onStage('control');
     signal?.throwIfAborted();
     const connection = await connectionStore.read();
@@ -48,7 +49,7 @@ function createPermanentCellRuntime({ stateDirectory, connectionStore, bootstrap
       throw new Error('Permanent AWG control path is not operational');
     }
     onStage('settings');
-    const result = await sync({ connectionStore, identityStore, receiver, onStage,
+    const result = await sync({ connectionStore, identityStore, receiver, ...(observer ? { onStage } : {}),
       host: connection.controllerPath.controllerAddress,
       port: connection.controllerPath.controlPort, transport: 'tunnel',
       ...(userDescriptor ? { userDescriptor } : {}),

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.3
+
+- Prepare registered Cells for a future change of AWG transport. The Main Node signs short-lived version and endpoint announcements. After repeated control failures, a Cell can discover a newer release through an outbound-only DHT client.
+- Check the pinned controller and current restore authority, expiry and sequence before handing a local update request to the existing host supervisor. The supervisor still requires the latest stable version and a verified signed image. Version confirmation uses AWG.
+- Keep the v1.0.2 transport, port assignments and existing client profiles. Allow connected Cells to install this patch before upgrading the Main Node to the single-port release.
+
 ## v1.0.2
 
 - Start Cell networking on demand. A Main Node with no Cells or active invitations keeps the panel running without listening on Cell service ports. Existing firewall rules may remain.

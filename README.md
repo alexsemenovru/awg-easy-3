@@ -6,7 +6,7 @@
 
 An intentionally small Docker web panel for **AmneziaWG 3.x**. This is an independent, non-commercial fork of [JohnnyVBut/awg-easy](https://github.com/JohnnyVBut/awg-easy), rebuilt around clean AWG 3.x installations.
 
-> Current release: **1.0.2**, with AWG engine **v3.1.20261116**. Existing profiles remain valid. See the [release notes](docs/releases/v1.0.2.md).
+> Current release: **1.0.3**, with AWG engine **v3.1.20261116**. Existing profiles remain valid. See the [release notes](docs/releases/v1.0.3.md).
 
 ## At a glance
 
@@ -129,7 +129,9 @@ You can deploy the Main Node and Cells on Linux VPSs from providers of your choi
 
 If some traffic needs a different exit, you can add one GeoIP rule per profile. The rule can cover several countries with one selected exit. The rest of the traffic uses the profile's default exit.
 
-### Cell access and ports in v1.0.2
+### Cell access and ports in v1.0.3
+
+Check that all Cells reach v1.0.3 while the Main Node still uses the existing ports. If contact is lost, a Cell can discover a newer version through a signed public DHT record. The public IPv4 address, UDP port, software version, transport type, public signing keys and validity period are visible. Commands and startup confirmation travel over AWG. Cells that miss this transition may need a manual update.
 
 With no Cells or live invitations, the Main Node keeps the panel available without listening on Cell ports. Issuing an invitation starts the services. After the last invitation expires or is cancelled and all Cells have been removed, the listeners stop. Firewall permissions may remain. With Cells enabled, bootstrap, control and data use additional UDP ports. Discovery and relay use UDP and TCP. Check the actual ports selected during installation.
 
