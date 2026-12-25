@@ -303,6 +303,8 @@ async function startCellService({ onFatal = () => {}, reportError = () => {}, di
   const failures = { control: 'CELL_CONTROL_FAILED', settings: 'CELL_SETTINGS_FAILED',
     data: 'CELL_DATA_FAILED', routing: 'CELL_ROUTING_FAILED', lock: 'CELL_LOCK_BUSY' };
   let degraded = false;
+  const releases = require('./ReleaseRecovery').releaseProbe({
+    config: options.config, bootstrapHost: options.bootstrapHost });
   const poller = host.createPoller({ onStatus: status => {
     if (status.state === 'degraded' && status.consecutiveFailures === 3) {
       degraded = true;
@@ -312,14 +314,16 @@ async function startCellService({ onFatal = () => {}, reportError = () => {}, di
       reportError('CELL_SYNC_RECOVERED');
     }
     technical?.report(status);
+    releases.report(status);
   } });
   const running = poller.start();
   running.catch(onFatal);
   try { geo.start(); }
-  catch (error) { await poller.stop(); if (technical) await technical.close(); throw error; }
+  catch (error) { await releases.close(); await poller.stop(); if (technical) await technical.close(); throw error; }
   return Object.freeze({ status: 'serving', running,
     technicalStatus: () => technical?.status || technicalState,
     close: async () => {
+      await releases.close();
       try { await geo.stop(); } finally {
         try { await poller.stop(); } finally {
           try { if (technical) await technical.close(); }

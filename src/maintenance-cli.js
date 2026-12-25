@@ -10,7 +10,7 @@ const { cleanupCellOwnedResources } = require('./lib/CellOwnedCleanup');
 const { configFromEnvironment } = require('./lib/CellBootstrapCli');
 const { connectTechnicalRelay, discoverRelayIdentity } = require('./lib/AwgTechnicalRelay');
 const { DhtDiscoveryRuntime } = require('./lib/DhtDiscoveryRuntime');
-const { recoveryStoreFor } = require('./lib/CellControlAuthority');
+const { recoveryStoreFor, epochFor } = require('./lib/CellControlAuthority');
 
 async function main(action) {
   const root = '/cell-data', host = new CellMaintenanceHost('/maintenance-host');
@@ -30,7 +30,7 @@ async function main(action) {
       value => verifyHostRequest(value, anchor), 8192).read();
     if (!request) return;
     requestedId = request.command.id;
-    await host.prepare(request);
+    await host.prepare(request, request.command.version === 2 ? await epochFor(connectionStore, connection) : null);
   }
   const state = await host.read();
   if (action === 'check' || action === 'status') {
@@ -39,7 +39,11 @@ async function main(action) {
   }
   if (action === 'stopped') { await host.advance('stopped'); return; }
   if (action === 'removed') { await host.advance('container-removed'); return; }
-  if (action === 'plan-replacement') { await host.planReplacement(process.env.MAINTENANCE_IMAGE_ID); return; }
+  if (action === 'plan-replacement') {
+    await host.planReplacement(process.env.MAINTENANCE_IMAGE_ID,
+      state.command.version === 2 ? await epochFor(connectionStore, connection) : null);
+    return;
+  }
   if (action === 'replace') {
     if (require('./package.json').version !== state.command.targetVersion) throw new Error('Replacement version differs');
     await host.replace({ containerId: process.env.MAINTENANCE_CONTAINER_ID, imageId: process.env.MAINTENANCE_IMAGE_ID }); return;

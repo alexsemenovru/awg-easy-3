@@ -180,6 +180,7 @@ async function runMainBootstrapCli({ args, env, input, output,
     let closing = false;
     const monitor = reconciliationMonitor(reportError, now);
     let discovery;
+    let releases;
     // Serialize the last idle check with issuing the next invitation. Never
     // hold the cross-process installation lock while draining TCP listeners.
     let transitions = Promise.resolve();
@@ -189,6 +190,7 @@ async function runMainBootstrapCli({ args, env, input, output,
       return next;
     };
     const closeNetwork = async () => {
+      if (releases) { await releases.close(); releases = null; }
       if (discovery) { await discovery.close().catch(() => {}); discovery = null; }
       if (control) { await control.close(); control = null; }
       if (registration) { await registration.close(); registration = null; }
@@ -207,6 +209,7 @@ async function runMainBootstrapCli({ args, env, input, output,
         catch (error) { if (!transientPath(error)) throw error; }
       }
       discovery = await startDiscovery({ role: 'main', config, host });
+      releases = require('./ReleaseRecovery').startReleasePublisher({ config, host });
     };
     const issue = () => transition(async () => {
       if (closing) throw new Error('Main stopping');

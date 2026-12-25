@@ -1,7 +1,9 @@
 'use strict';
 const path = require('node:path');
 const { BackupJournal } = require('./BackupJournal');
-const { verifyCommand, verifyHostRequest } = require('./CellMaintenance');
+const { verifyHostCommand, verifyHostRequest, newer } = require('./CellMaintenance');
+const { verifyReleaseUpdate } = require('./MainRelease');
+const installed = require('../package.json').version;
 const digest = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 const image = x => typeof x === 'string' && /^sha256:[a-f0-9]{64}$/.test(x);
 const exact = (x, fields) => x && typeof x === 'object' && !Array.isArray(x)
@@ -16,11 +18,13 @@ const phases = ['queued', 'stopped', 'resources-removed', 'container-removed', '
 class CellMaintenanceHost {
   constructor(directory) {
     this.anchor = new BackupJournal(path.join(directory, 'anchor.json'), anchorValue, 4096);
+    this.latest = new BackupJournal(path.join(directory, 'release.json'), command =>
+      verifyReleaseUpdate(command, command), 4096);
     this.operation = new BackupJournal(path.join(directory, 'operation.json'), x => {
       if (!exact(x, ['version', 'command', 'phase', 'containerId', 'imageId', ...(Object.hasOwn(x, 'replacementImageId') ? ['replacementImageId'] : [])]) || x.version !== 1
         || !phases.includes(x.phase) || !digest(x.containerId) || !image(x.imageId)) throw new Error('Invalid host maintenance operation');
       if (x.replacementImageId !== undefined && (x.command?.action !== 'update' || !image(x.replacementImageId))) throw new Error('Invalid replacement image intent');
-      verifyCommand(x.command, x.command);
+      verifyHostCommand(x.command, x.command);
       if (x.command.action === 'update' && !['queued', 'complete'].includes(x.phase)) throw new Error('Invalid update phase');
       return x;
     }, 8192);
@@ -36,12 +40,30 @@ class CellMaintenanceHost {
       return wanted;
     });
   }
-  async prepare(request) {
+  async authorizeRelease(command, trust) {
+    verifyReleaseUpdate(command, trust, Date.now());
+    if (!newer(command.targetVersion, installed)) throw new Error('Release must advance installed version');
+    const last = await this.latest.read();
+    if (last && last.id !== command.id && (newer(last.targetVersion, command.targetVersion)
+      || last.authorityKey === command.authorityKey && last.notice.release.seq >= command.notice.release.seq)) {
+      throw new Error('Stale Main release');
+    }
+    if (last?.id !== command.id) await this.latest.write(command);
+  }
+  async prepare(request, epoch) {
     const anchor = await this.anchor.read();
     if (!anchor) throw new Error('Host anchor missing');
     verifyHostRequest(request, anchor);
     return this.operation.exclusive(async () => {
       let state = await this.operation.read();
+      if (request.command.version === 2) {
+        if (state?.command.action === 'remove') throw new Error('Cell removal pending');
+        if (state?.phase !== 'complete' || state.command.id !== request.command.id) {
+          if (!state?.replacementImageId || state.phase !== 'queued') {
+            await this.authorizeRelease(request.command, { ...anchor, authorityKey: epoch?.key });
+          }
+        }
+      }
       if (state && state.command.id !== request.command.id && state.command.action === 'update'
         && state.phase === 'queued' && state.replacementImageId) return state;
       if (state && state.command.id !== request.command.id && !['queued', 'complete'].includes(state.phase)) {
@@ -58,7 +80,7 @@ class CellMaintenanceHost {
   async read() {
     let state = await this.operation.read(); const anchor = await this.anchor.read();
     if (!state || !anchor) throw new Error('Host maintenance intent missing');
-    verifyCommand(state.command, anchor);
+    verifyHostCommand(state.command, anchor);
     if (state.containerId !== anchor.containerId || state.imageId !== anchor.imageId) {
       if (state.command.action !== 'update' || state.phase !== 'queued' || state.replacementImageId !== anchor.imageId) throw new Error('Container anchor changed');
       // Root advanced the anchor only after the replacement passed its running
@@ -75,11 +97,14 @@ class CellMaintenanceHost {
       || next.indexOf(phase) > next.indexOf(state.phase) + 1) throw new Error('Invalid host maintenance transition');
     return this.operation.write({ ...state, phase });
   }); }
-  async planReplacement(imageId) {
+  async planReplacement(imageId, epoch) {
     if (!image(imageId)) throw new Error('Invalid replacement image');
     const state = await this.read();
     if (state.command.action !== 'update' || state.phase !== 'queued') throw new Error('No pending update');
     if (state.replacementImageId && state.replacementImageId !== imageId) throw new Error('Replacement image intent changed');
+    if (state.command.version === 2 && !state.replacementImageId) {
+      await this.authorizeRelease(state.command, { ...await this.anchor.read(), authorityKey: epoch?.key });
+    }
     await this.operation.write({ ...state, replacementImageId: imageId });
   }
   async replace({ containerId, imageId }) {

@@ -204,7 +204,7 @@ async function listenTunnelControlEndpoint({ address, port, identityStore, boots
 // One explicit sync, not a daemon. Control address supplied locally until installer
 // assigns the service port; the key must remain the registered controller's key.
 async function syncCellSettings({ connectionStore, identityStore, receiver, host, port,
-  transport, userDescriptor, dataPublicKey, controlPath, signal, receiveMaintenance }) {
+  transport, userDescriptor, dataPublicKey, controlPath, signal, receiveMaintenance, onStage = () => {} }) {
   signal?.throwIfAborted();
   const connection = await connectionStore.read();
   if (connection?.status !== 'registered') throw new Error('Cell is not registered');
@@ -227,8 +227,11 @@ async function syncCellSettings({ connectionStore, identityStore, receiver, host
     const send = async () => {
       const authorityKey = await authorityFor(connectionStore, connection);
       const request = signControl({ controllerKey: connection.controllerKey, action, payload, authorityKey }, identity.privateKey);
-      return exchangeOverTunnel({ address: host, port, request,
+      onStage('control');
+      const response = await exchangeOverTunnel({ address: host, port, request,
         controllerKey: connection.controllerKey, authorityKey, signal });
+      onStage('settings');
+      return response;
     };
     try { return await send(); }
     catch (error) {
@@ -241,6 +244,7 @@ async function syncCellSettings({ connectionStore, identityStore, receiver, host
         action: 'recover', payload: challenge }, identity.privateKey);
       const reply = await exchangeOverTunnel({ address: host, port, request: probe,
         controllerKey: connection.controllerKey, signal });
+      onStage('settings');
       if (!reply.recovery) throw error;
       await recovery.consume(reply.recovery);
       if (connectionStore.pinAuthority) await connectionStore.pinAuthority(reply.recovery.authorityKey,
